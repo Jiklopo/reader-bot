@@ -1,0 +1,108 @@
+[project]
+name = "reader"
+version = "0.1.0"
+description = "Personal read-later Telegram bot"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "aiogram>=3.22",
+    "aiohttp>=3.12",
+    "aiosqlite>=0.21",
+    "alembic>=1.16",
+    "httpx>=0.28.1",
+    "pydantic-settings>=2.10",
+    "sqlalchemy[asyncio]>=2.0.41",
+    "typer>=0.16",
+]
+
+[project.scripts]
+reader = "reader.core.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.31",
+    "mutmut>=3.3",
+    "pre-commit>=4.2",
+    "pytest>=8.4",
+    "pytest-asyncio>=1.1",
+    "ruff>=0.12",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+src = ["src", "tests"]
+extend-exclude = ["mutants"]
+
+[tool.ruff.lint]
+select = [
+    "F", "E", "W", "I", "N", "UP", "B", "A", "C4", "DTZ", "T10", "T20", "EM", "ISC", "PIE", "PT",
+    "RET", "SIM", "TID", "ARG", "PTH", "ERA", "PL", "TRY", "FLY", "PERF", "RUF", "ASYNC",
+    "S", "BLE", "FBT", "LOG", "G", "INP",
+]
+ignore = [
+    "TRY003", "EM101", "EM102", "PLR2004", "ISC001",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "PLR2004", "ARG001", "INP001"]
+"migrations/**" = ["INP001"]
+"scripts/**" = ["INP001", "T201"]
+"infra/**" = ["INP001"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.basedpyright]
+include = ["src", "tests", "migrations", "scripts", "infra/hooks"]
+exclude = ["mutants", "**/__pycache__"]
+pythonVersion = "3.14"
+extraPaths = ["src", "infra/hooks"]
+typeCheckingMode = "strict"
+reportAny = "error"
+reportExplicitAny = "error"
+reportUnusedCallResult = "error"
+reportImplicitOverride = "error"
+reportMissingTypeStubs = "error"
+reportUnknownMemberType = "error"
+reportUnknownArgumentType = "error"
+reportUnknownVariableType = "error"
+reportUnknownParameterType = "error"
+reportUnknownLambdaType = "error"
+reportImplicitStringConcatenation = "none"
+reportUnusedParameter = "warning"
+failOnWarnings = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = ["infra/hooks"]
+addopts = "-ra --strict-markers -m 'not live'"
+markers = ["live: calls real external APIs (Anthropic, Telegraph, article sites); run with pytest -m live"]
+
+[tool.mutmut]
+source_paths = ["src"]
+also_copy = ["migrations"]
+pytest_add_cli_args = ["--ignore=tests/hooks", "-p", "no:cacheprovider"]
+
+[tool.alembic]
+script_location = "%(here)s/migrations"
+file_template = "%%(year)d%%(month).2d%%(day).2d_%%(hour).2d%%(minute).2d_%%(rev)s_%%(slug)s"
+prepend_sys_path = ["."]
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_fix"
+type = "module"
+module = "ruff"
+options = "check --fix-only REVISION_SCRIPT_FILENAME"
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_format"
+type = "module"
+module = "ruff"
+options = "format REVISION_SCRIPT_FILENAME"

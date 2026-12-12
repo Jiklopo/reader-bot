@@ -1,0 +1,15 @@
+x-prod: &prod
+  build:
+    context: .
+    target: runtime
+  environment:
+    BOT_MODE: webhook
+
+services:
+  migrate: *prod
+
+  bot:
+    <<: *prod
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8090}:8080"
+    restart: unless-stopped

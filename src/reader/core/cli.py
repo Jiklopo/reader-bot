@@ -1,0 +1,33 @@
+import asyncio
+
+import typer
+
+from reader import app as composition
+from reader.core.config import get_settings
+from reader.core.runner import DatabaseDirError, check_database_dir
+from reader.users import cli as users_cli
+
+app = typer.Typer(no_args_is_help=True)
+app.add_typer(users_cli.app, name="user", help="Manage the whitelist.")
+
+
+@app.callback()
+def root(ctx: typer.Context) -> None:
+    if ctx.obj is None:  # pyright: ignore[reportAny]
+        ctx.obj = get_settings()
+
+
+@app.command()
+def run(ctx: typer.Context) -> None:
+    """Run the bot (polling or webhook, from BOT_MODE)."""
+    settings = users_cli.settings_of(ctx)
+    try:
+        check_database_dir(settings.database_path)
+    except DatabaseDirError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from error
+    asyncio.run(composition.run(settings))  # pragma: no mutate
+
+
+def main() -> None:
+    app()

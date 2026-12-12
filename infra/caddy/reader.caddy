@@ -1,0 +1,10 @@
+# Host Caddy site for the bot: replace the domain, keep the port equal to HOST_PORT in .env.
+reader.example.com {
+	@app path /tg/* /hooks/email
+	handle @app {
+		reverse_proxy 127.0.0.1:8090
+	}
+	handle {
+		respond 404
+	}
+}

@@ -1,0 +1,27 @@
+x-local: &local
+  build:
+    context: .
+    target: dev
+  environment:
+    BOT_MODE: polling
+    PYTHONDONTWRITEBYTECODE: "1"
+  volumes:
+    - .:/app
+
+services:
+  migrate: *local
+
+  bot: *local
+
+  dev:
+    build:
+      context: .
+      target: dev
+    profiles: [tools]
+    user: "${HOST_UID:?run via make}:${HOST_GID:?run via make}"
+    environment:
+      HOME: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - .:/app

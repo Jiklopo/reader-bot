@@ -7,6 +7,7 @@ Single source of truth for the project. There is no issue tracker: decisions liv
 ```
 docs/
 ├── README.md            this file: conventions + index
+├── deploy.md            production deploy runbook
 ├── adrs/                architecture decision records
 │   └── NNNN-<slug>.md
 └── features/            one folder per epic
@@ -27,6 +28,7 @@ Every doc aims to fit within ~100 lines. If it grows longer, split it and link t
 | ADR | Title | Status |
 |---|---|---|
 | [0000](adrs/0000-tech-stack.md) | Tech stack and infrastructure | Accepted |
+| [0001](adrs/0001-runtime-image-and-compose.md) | Runtime image, Compose layout and tests in Docker | Accepted |
 
 ## Features (epics)
 
@@ -56,7 +58,7 @@ Subtasks are a checklist and are ticked off in place. Larger subtasks may get th
 
 | # | Feature | Goal | Depends on | Status |
 |---|---|---|---|---|
-| 0000 | [foundation](features/0000-foundation/README.md) | Skeleton, tooling, compose, config, DB, users CLI, bot runner, deploy | — | Planned |
+| 0000 | [foundation](features/0000-foundation/README.md) | Skeleton, tooling, compose, config, DB, users CLI, bot runner, deploy | — | Done |
 | 0001 | [links](features/0001-links/README.md) | Save links and forwarded posts, summaries, reading cards, Telegraph | 0000 | Planned |
 | 0002 | [email](features/0002-email/README.md) | Save forwarded newsletters through Cloudflare Email Routing | 0001 | Planned |
 
