@@ -37,7 +37,7 @@ The core of the bot: the reader sends a link or forwards a Telegram post, the bo
 - [x] "🔄 Повторить" on the save message and on failed cards
 - [x] Telegraph client, `FakeTelegraph`, one-time account creation, "📖 Читать"
 - [ ] Live tests marked `live` for Anthropic, Telegraph and Habr
-- [ ] Mutation score ≥90%
+- [x] Mutation score ≥90%
 
 ## Testing
 
