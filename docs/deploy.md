@@ -44,6 +44,7 @@ cp .env.example .env
 | `WORKER_SECRET` | `openssl rand -hex 32`; shared with the Email Worker, see [deploy-email.md](deploy-email.md) |
 
 `BOT_MODE=webhook` is set by `compose.prod.yaml`. The bot refuses to start in webhook mode with missing or weak values.
+Keep `HTTP_PORT=8080` and `DATABASE_PATH` under `/data`: the port mapping, health check and volume assume them.
 
 ## 5. Start
 
@@ -58,7 +59,9 @@ make up
 - `user add` prints the secret address `save-<random>@<EMAIL_DOMAIN>`; email setup: [deploy-email.md](deploy-email.md).
 - `telegraph create-account` runs once and prints `TELEGRAPH_TOKEN=<token>`: paste that line into `.env`.
 - `make up` waits for the health check. On every start the bot calls `setWebhook` with
-  `PUBLIC_BASE_URL/tg/WEBHOOK_PATH` and the secret token, so there is no manual webhook step.
+  `PUBLIC_BASE_URL/tg/WEBHOOK_PATH` and the secret token, so there is no manual webhook step. If that call fails the
+  bot exits and restarts, `make up` reports it unhealthy and `make logs s=bot` shows e.g. `TelegramUnauthorizedError`
+  (wrong `BOT_TOKEN`).
 - `make logs s=bot`, `make ps`, `make down` (the `data` volume with the SQLite file survives).
 
 ## 6. Users
