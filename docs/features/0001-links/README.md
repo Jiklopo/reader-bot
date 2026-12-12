@@ -1,6 +1,6 @@
 # Links
 
-**Status:** Planned
+**Status:** In progress
 **Depends on:** [0000-foundation](../0000-foundation/README.md)
 
 ## Goal
@@ -23,13 +23,13 @@ The core of the bot: the reader sends a link or forwards a Telegram post, the bo
 
 ## Subtasks
 
-- [ ] `articles` model and Alembic migration
-- [ ] Pure helpers with table tests: URL normalization, dedup keys, post links, head/tail truncation, title and short-post check
-- [ ] Page fetcher (injected httpx client) and trafilatura extractor; record Habr HTML fixtures
-- [ ] Summarizer interface, Anthropic Haiku implementation, `FakeSummarizer`
-- [ ] Article repository
-- [ ] Ingestion service: create, duplicate, restore outcomes
-- [ ] Processor: background task, `pending` → `done` / `failed`, message edit, resume on startup
+- [x] `articles` model and Alembic migration
+- [x] Pure helpers with table tests: URL normalization, dedup keys, post links, head/tail truncation, title and short-post check
+- [x] Page fetcher (injected httpx client) and trafilatura extractor; record Habr HTML fixtures
+- [x] Summarizer interface, Anthropic Haiku implementation, `FakeSummarizer`
+- [x] Article repository
+- [x] Ingestion service: create, duplicate, restore outcomes
+- [x] Processor: background task, `pending` → `done` / `failed`, message edit, resume on startup
 - [ ] Message handler for links and forwarded posts
 - [ ] Card rendering and `/next` with "Следующая", "Прочитано", "Удалить"
 - [ ] `/random` with "🎲 Ещё случайная"
@@ -47,7 +47,7 @@ The core of the bot: the reader sends a link or forwards a Telegram post, the bo
 ## Open questions
 
 - Does Habr serve pages to Oracle Cloud IPs without a captcha? Verify from the server.
-- Exact Haiku model id, picked at implementation time.
+- Exact Haiku model id: resolved, `claude-haiku-5-5` by default, overridable with `ANTHROPIC_MODEL`.
 
 ## Folder contents
 

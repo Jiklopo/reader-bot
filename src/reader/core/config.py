@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     http_port: int = 8080
     database_path: Path = Path("/data/reader.db")
     email_domain: str = ""
+    anthropic_api_key: SecretStr = SecretStr("")
+    anthropic_model: str = "claude-haiku-5-5"
+    telegraph_token: SecretStr = SecretStr("")
+    telegraph_author: str = "Reader"
 
     @model_validator(mode="after")
     def check_webhook_mode(self) -> Self:

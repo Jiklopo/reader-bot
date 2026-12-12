@@ -12,7 +12,7 @@ DEV := $(DEV_RUN) dev
 LIVE_ENV := $(if $(findstring live,$(args)),-e ANTHROPIC_API_KEY -e TELEGRAPH_TOKEN)
 CHECK_FILES := find src tests migrations scripts infra -name "*.py" -o -name "*.js"
 IMAGE := telegram-reader:local
-SMOKE := import ssl, sqlite3, aiogram, aiohttp; assert ssl.get_default_verify_paths().cafile; print(sqlite3.sqlite_version)
+SMOKE := import ssl, sqlite3, aiogram, aiohttp, lxml.etree, trafilatura, anthropic, httpx2; assert ssl.get_default_verify_paths().cafile; print(sqlite3.sqlite_version)
 
 .PHONY: help setup up down logs ps migrate migration test check fix cli mutation mutation-show image image-multiarch
 

@@ -5,6 +5,10 @@ from aiogram import Bot, Dispatcher
 from aiohttp import web
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from reader.articles.fetcher import Fetcher, Resolver, SystemResolver
+from reader.articles.processor import Processor
+from reader.articles.summarizer import AnthropicSummarizer, Summarizer
+from reader.articles.telegraph import Telegraph, TelegraphClient
 from reader.core.bot import log_error, make_bot
 from reader.core.config import Settings
 from reader.core.db import make_engine, make_sessionmaker
@@ -24,6 +28,9 @@ class App:
     engine: AsyncEngine
     sessions: async_sessionmaker[AsyncSession]
     http_client: httpx.AsyncClient
+    summarizer: Summarizer
+    telegraph: Telegraph
+    processor: Processor
     web: web.Application
 
     async def load_user(self, telegram_id: int) -> UserCtx | None:
@@ -31,29 +38,55 @@ class App:
             return await UserService(UserRepository(session)).whitelisted(telegram_id)
 
     async def close(self) -> None:
+        await self.processor.shutdown()
         await self.http_client.aclose()
+        await self.summarizer.aclose()
         await self.engine.dispose()
 
 
-def build_app(settings: Settings, *, bot: Bot, http_client: httpx.AsyncClient) -> App:
+def build_app(  # noqa: PLR0913
+    settings: Settings,
+    *,
+    bot: Bot,
+    http_client: httpx.AsyncClient,
+    resolver: Resolver,
+    summarizer: Summarizer,
+    telegraph: Telegraph,
+) -> App:
     engine = make_engine(settings.database_path)
+    sessions = make_sessionmaker(engine)
     dispatcher = Dispatcher()
     app = App(
         settings=settings,
         bot=bot,
         dispatcher=dispatcher,
         engine=engine,
-        sessions=make_sessionmaker(engine),
+        sessions=sessions,
         http_client=http_client,
+        summarizer=summarizer,
+        telegraph=telegraph,
+        processor=Processor(sessions, bot, Fetcher(http_client, resolver), summarizer),
         web=make_web_app(settings, dispatcher, bot),
     )
     _ = dispatcher.errors.register(log_error)
     _ = dispatcher.update.outer_middleware(WhitelistMiddleware(app.load_user))
     _ = dispatcher.include_router(user_handlers.make_router())
+    dispatcher.startup.register(app.processor.resume_pending)
     dispatcher.shutdown.register(app.close)
     return app
 
 
 async def run(settings: Settings) -> None:
-    app = build_app(settings, bot=make_bot(settings), http_client=httpx.AsyncClient())  # pragma: no mutate
-    await serve(settings, app.dispatcher, app.bot, app.web)  # pragma: no mutate
+    # pragma: no mutate block
+    client = httpx.AsyncClient()
+    summarizer = AnthropicSummarizer(settings.anthropic_api_key.get_secret_value(), settings.anthropic_model)
+    telegraph = TelegraphClient(client, settings.telegraph_token.get_secret_value(), settings.telegraph_author)
+    app = build_app(
+        settings,
+        bot=make_bot(settings),
+        http_client=client,
+        resolver=SystemResolver(),
+        summarizer=summarizer,
+        telegraph=telegraph,
+    )
+    await serve(settings, app.dispatcher, app.bot, app.web)

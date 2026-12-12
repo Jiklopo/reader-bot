@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+import reader.articles.models  # pyright: ignore[reportUnusedImport]
 import reader.users.models  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from reader.core.db import Base
 

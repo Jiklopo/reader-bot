@@ -3,12 +3,14 @@ import asyncio
 import typer
 
 from reader import app as composition
+from reader.articles import cli as articles_cli
 from reader.core.config import get_settings
 from reader.core.runner import DatabaseDirError, check_database_dir
 from reader.users import cli as users_cli
 
 app = typer.Typer(no_args_is_help=True)
 app.add_typer(users_cli.app, name="user", help="Manage the whitelist.")
+app.add_typer(articles_cli.app, name="telegraph", help="Manage the Telegraph account.")
 
 
 @app.callback()

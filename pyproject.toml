@@ -8,9 +8,12 @@ dependencies = [
     "aiohttp>=3.12",
     "aiosqlite>=0.21",
     "alembic>=1.16",
+    "anthropic>=2",
     "httpx>=0.28.1",
+    "httpx2>=2",
     "pydantic-settings>=2.10",
     "sqlalchemy[asyncio]>=2.0.41",
+    "trafilatura>=2.4.0",
     "typer>=0.16",
 ]
 
@@ -48,7 +51,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106", "PLR2004", "ARG001", "INP001"]
+"tests/**" = ["S101", "S105", "S106", "PLR2004", "ARG001", "ARG002", "INP001", "RUF001"]
 "migrations/**" = ["INP001"]
 "scripts/**" = ["INP001", "T201"]
 "infra/**" = ["INP001"]
@@ -83,6 +86,7 @@ asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
 pythonpath = ["infra/hooks"]
 addopts = "-ra --strict-markers -m 'not live'"
+filterwarnings = ["ignore:SOCKS support in urllib3:urllib3.exceptions.DependencyWarning"]
 markers = ["live: calls real external APIs (Anthropic, Telegraph, article sites); run with pytest -m live"]
 
 [tool.mutmut]
