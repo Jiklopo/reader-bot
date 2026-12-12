@@ -12,6 +12,8 @@ from reader.core.config import Settings
 
 logger = logging.getLogger(__name__)
 
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
 
 class DatabaseDirError(Exception):
     pass
@@ -21,6 +23,15 @@ def check_database_dir(database_path: Path) -> None:
     directory = database_path.parent
     if not os.access(directory, os.W_OK):
         raise DatabaseDirError(f"DATABASE_PATH directory not writable: {directory}, see docs/deploy.md")
+
+
+def configure_logging() -> None:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter(LOG_FORMAT))
+    root = logging.getLogger()
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
+    logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
 
 
 async def set_webhook(bot: Bot, settings: Settings, allowed_updates: list[str]) -> None:

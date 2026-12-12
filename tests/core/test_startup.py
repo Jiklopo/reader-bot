@@ -1,6 +1,7 @@
 import asyncio
+import logging
 import socket
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import cast
 
@@ -10,6 +11,7 @@ from aiogram.exceptions import TelegramRetryAfter
 from aiogram.methods import DeleteWebhook, GetUpdates, SetWebhook
 from typer.testing import CliRunner
 
+from reader import app as composition
 from reader.app import App
 from reader.core import runner
 from reader.core.cli import app as cli
@@ -37,6 +39,18 @@ def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
     monkeypatch.setattr(runner.asyncio, "sleep", fake_sleep)
     return delays
+
+
+@pytest.fixture
+def restore_logging() -> Iterator[None]:
+    root = logging.getLogger()
+    access = logging.getLogger("aiohttp.access")
+    handlers, root_level, access_level = list(root.handlers), root.level, access.level
+    yield
+    for handler in set(root.handlers) - set(handlers):
+        root.removeHandler(handler)
+    root.setLevel(root_level)
+    access.setLevel(access_level)
 
 
 def fake_session(app: App) -> FakeSession:
@@ -179,3 +193,24 @@ def test_run_in_webhook_mode_exits_without_telegraph_token(tmp_path: Path, monke
 
     assert result.exit_code == 1
     assert "TELEGRAPH_TOKEN is required in webhook mode, see docs/deploy.md" in result.output
+
+
+@pytest.mark.usefixtures("restore_logging")
+def test_run_logs_info_records_but_not_access_lines(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "reader.db"))
+    monkeypatch.setenv("BOT_MODE", "polling")
+    get_settings.cache_clear()
+
+    async def fake_run(_settings: object) -> None:
+        logging.getLogger("reader.email.api").info("email dropped: unknown recipient or sender")
+        logging.getLogger("aiohttp.access").info("POST /tg/secret-path")
+
+    monkeypatch.setattr(composition, "run", fake_run)
+    try:
+        result = CliRunner().invoke(cli, ["run"])
+    finally:
+        get_settings.cache_clear()
+
+    assert result.exit_code == 0
+    assert "INFO reader.email.api: email dropped: unknown recipient or sender" in result.output
+    assert "secret-path" not in result.output

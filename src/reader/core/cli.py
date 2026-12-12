@@ -5,7 +5,7 @@ import typer
 from reader import app as composition
 from reader.articles import cli as articles_cli
 from reader.core.config import get_settings
-from reader.core.runner import DatabaseDirError, check_database_dir
+from reader.core.runner import DatabaseDirError, check_database_dir, configure_logging
 from reader.users import cli as users_cli
 
 app = typer.Typer(no_args_is_help=True)
@@ -31,6 +31,7 @@ def run(ctx: typer.Context) -> None:
     if settings.bot_mode == "webhook" and not settings.telegraph_token.get_secret_value():
         typer.echo("TELEGRAPH_TOKEN is required in webhook mode, see docs/deploy.md", err=True)
         raise typer.Exit(1)
+    configure_logging()
     asyncio.run(composition.run(settings))  # pragma: no mutate
 
 
