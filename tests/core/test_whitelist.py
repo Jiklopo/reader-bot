@@ -1,9 +1,11 @@
+import pytest
 from aiogram import Router
 from aiogram.methods import SendMessage
 from aiogram.types import Message
 
 from reader.app import App
 from reader.core.middleware import UserCtx
+from reader.users.repository import UserRepository
 from reader.users.service import UserService
 from tests.conftest import Feed, add_user
 from tests.support.fake_session import FakeSession
@@ -48,25 +50,31 @@ async def test_handlers_receive_the_whitelisted_user(app: App, feed: Feed) -> No
     assert seen == [UserCtx(id=1, telegram_id=KNOWN, email="reader@example.com")]
 
 
-async def test_unknown_user_start_gets_no_bot_api_call(app: App, feed: Feed, session: FakeSession) -> None:
+async def test_unknown_user_start_gets_no_bot_api_call(
+    app: App, feed: Feed, session: FakeSession, caplog: pytest.LogCaptureFixture
+) -> None:
     await add_user(app, KNOWN)
 
     await feed(command(UNKNOWN, "start"))
     await feed(message(UNKNOWN, "https://example.com"))
 
     assert session.calls == []
+    assert caplog.records == []
 
 
-async def test_unknown_user_callback_gets_no_bot_api_call(feed: Feed, session: FakeSession) -> None:
+async def test_unknown_user_callback_gets_no_bot_api_call(
+    feed: Feed, session: FakeSession, caplog: pytest.LogCaptureFixture
+) -> None:
     await feed(callback(UNKNOWN, "c:n:q:1:1"))
 
     assert session.calls == []
+    assert caplog.records == []
 
 
 async def test_removed_user_is_no_longer_served(app: App, feed: Feed, session: FakeSession) -> None:
     await add_user(app, KNOWN)
     async with app.sessions.begin() as db:
-        await UserService(db).remove(KNOWN)
+        await UserService(UserRepository(db)).remove(KNOWN)
 
     await feed(command(KNOWN, "start"))
 

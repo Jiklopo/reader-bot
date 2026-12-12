@@ -5,13 +5,14 @@ from aiogram import Bot, Dispatcher
 from aiohttp import web
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from reader.core.bot import make_bot
+from reader.core.bot import log_error, make_bot
 from reader.core.config import Settings
 from reader.core.db import make_engine, make_sessionmaker
 from reader.core.middleware import UserCtx, WhitelistMiddleware
 from reader.core.runner import serve
 from reader.core.web import make_web_app
 from reader.users import handlers as user_handlers
+from reader.users.repository import UserRepository
 from reader.users.service import UserService
 
 
@@ -27,7 +28,7 @@ class App:
 
     async def load_user(self, telegram_id: int) -> UserCtx | None:
         async with self.sessions.begin() as session:
-            return await UserService(session).whitelisted(telegram_id)
+            return await UserService(UserRepository(session)).whitelisted(telegram_id)
 
     async def close(self) -> None:
         await self.http_client.aclose()
@@ -46,6 +47,7 @@ def build_app(settings: Settings, *, bot: Bot, http_client: httpx.AsyncClient) -
         http_client=http_client,
         web=make_web_app(settings, dispatcher, bot),
     )
+    _ = dispatcher.errors.register(log_error)
     _ = dispatcher.update.outer_middleware(WhitelistMiddleware(app.load_user))
     _ = dispatcher.include_router(user_handlers.make_router())
     dispatcher.shutdown.register(app.close)

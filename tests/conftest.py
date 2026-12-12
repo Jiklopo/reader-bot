@@ -15,6 +15,7 @@ from reader.app import App, build_app
 from reader.core.bot import make_bot
 from reader.core.config import Settings
 from reader.core.db import sqlite_url
+from reader.users.repository import UserRepository
 from reader.users.service import UserService
 from tests.support.fake_session import FakeSession
 from tests.support.recorder import Recorder
@@ -120,4 +121,4 @@ def feed(app: App) -> Feed:
 
 async def add_user(app: App, telegram_id: int, email: str = "reader@example.com") -> None:
     async with app.sessions.begin() as session:
-        _ = await UserService(session).add(telegram_id, email, app.settings.email_domain)
+        _ = await UserService(UserRepository(session)).add(telegram_id, email, app.settings.email_domain)

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import cast
@@ -6,6 +7,7 @@ import pytest
 from aiogram.methods import SendMessage
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
+from sqlalchemy.exc import OperationalError
 
 from reader.app import App
 from tests.conftest import WEBHOOK_PATH, WEBHOOK_SECRET, add_user, make_settings, open_app
@@ -71,6 +73,27 @@ async def test_webhook_with_secret_feeds_dispatcher(webhook_app: App, client: Cl
     [reply] = session.calls
     assert isinstance(reply, SendMessage)
     assert reply.chat_id == KNOWN
+
+
+async def test_webhook_answers_200_and_logs_when_handling_fails(
+    webhook_app: App, client: Client, caplog: pytest.LogCaptureFixture
+) -> None:
+    async with webhook_app.engine.begin() as connection:
+        _ = await connection.exec_driver_sql("DROP TABLE users")
+    update = command(KNOWN, "start")
+
+    response = await client.post(
+        HOOK, data=update.model_dump_json(exclude_none=True), headers={SECRET_HEADER: WEBHOOK_SECRET}
+    )
+
+    assert response.status == 200
+    assert await response.json() == {}
+    assert cast(FakeSession, webhook_app.bot.session).calls == []
+    [record] = [r for r in caplog.records if r.name == "reader.core.bot"]
+    assert record.levelno == logging.ERROR
+    assert record.getMessage() == f"update {update.update_id} failed"
+    assert record.exc_info is not None
+    assert isinstance(record.exc_info[1], OperationalError)
 
 
 @pytest.mark.parametrize(("padding", "status"), [(2 * 1024 * 1024, 200), (10 * 1024 * 1024, 413)])

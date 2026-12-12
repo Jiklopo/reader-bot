@@ -7,6 +7,7 @@ import typer
 from reader.core.config import Settings
 from reader.core.db import make_engine, make_sessionmaker
 from reader.users.models import User
+from reader.users.repository import UserRepository
 from reader.users.service import UserError, UserService
 
 app = typer.Typer(no_args_is_help=True)
@@ -18,7 +19,7 @@ async def in_transaction[T](settings: Settings, work: Callable[[UserService], Aw
     engine = make_engine(settings.database_path)
     try:
         async with make_sessionmaker(engine).begin() as session:
-            return await work(UserService(session))
+            return await work(UserService(UserRepository(session)))
     finally:
         await engine.dispose()
 

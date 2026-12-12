@@ -4,7 +4,6 @@ from collections.abc import Sequence
 from email.utils import parseaddr
 
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from reader.core.middleware import UserCtx
 from reader.users.models import User
@@ -41,8 +40,8 @@ def make_secret_address(domain: str) -> str:
 
 
 class UserService:
-    def __init__(self, session: AsyncSession) -> None:
-        self.users = UserRepository(session)
+    def __init__(self, users: UserRepository) -> None:
+        self.users = users
 
     async def add(self, telegram_id: int, email: str, email_domain: str) -> User:
         if not email_domain:
