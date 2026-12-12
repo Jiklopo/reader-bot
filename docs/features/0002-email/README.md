@@ -49,7 +49,7 @@ Setup and the live check: [docs/deploy-email.md](../../deploy-email.md); Worker:
 
 - [x] Endpoint via aiohttp test client POST: valid email saved; wrong secret, unknown recipient, wrong sender produce no row and no Bot API call
 - [x] Duplicate forward answers like a duplicate link
-- [ ] Mutation score ≥90%
+- [x] Mutation score ≥90%
 
 ## Open questions
 

@@ -67,18 +67,28 @@ def test_parse_email(raw: bytes, expected: ParsedEmail) -> None:
     assert parse_email(raw) == expected
 
 
-@pytest.mark.parametrize("name", ["bad_charset.eml", "empty_body.eml", "malformed.eml", "forward_only.eml"])
-def test_unusable_email_raises_parse_error(name: str) -> None:
-    with pytest.raises(ParseError):
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [
+        ("bad_charset.eml", "cannot decode body: unknown encoding: x-unknown-charset"),
+        ("empty_body.eml", "empty body"),
+        ("malformed.eml", "no text body"),
+        ("forward_only.eml", "empty body"),
+    ],
+)
+def test_unusable_email_raises_parse_error(name: str, reason: str) -> None:
+    with pytest.raises(ParseError) as error:
         _ = parse_email(fixture(name))
+    assert str(error.value) == reason
 
 
 def test_non_text_email_raises_parse_error() -> None:
     message = EmailMessage()
     message.set_content(b"\x89PNG", maintype="image", subtype="png")
 
-    with pytest.raises(ParseError, match="no text body"):
+    with pytest.raises(ParseError) as error:
         _ = parse_email(message.as_bytes())
+    assert str(error.value) == "no text body"
 
 
 @pytest.mark.parametrize(
@@ -98,6 +108,15 @@ def test_non_text_email_raises_parse_error() -> None:
                 key("---------- Forwarded message ---------\nFrom: A <a@example.com>\nSubject: Lost date\n\nText"),
             ),
             id="block-without-date-falls-back",
+        ),
+        pytest.param(
+            plain("---------- Forwarded message ---------\nFrom: A <a@example.com>\nDate: D\n\nText"),
+            ParsedEmail(
+                "Note",
+                "---------- Forwarded message ---------\nFrom: A <a@example.com>\nDate: D\n\nText",
+                key("---------- Forwarded message ---------\nFrom: A <a@example.com>\nDate: D\n\nText"),
+            ),
+            id="block-without-subject-falls-back",
         ),
         pytest.param(
             plain("intro\n----- Forwarded message -----\nDate: D\nSubject: S\nTo: x\n\n\n\nBody  text\n\n\n\nEnd"),

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from email.message import EmailMessage
 from pathlib import Path
@@ -203,6 +204,39 @@ async def test_unparseable_email_is_dropped_silently(app: App, client: Client, s
 
     assert await all_articles(app) == []
     assert session.calls == []
+
+
+def dropped(caplog: pytest.LogCaptureFixture) -> list[tuple[str, int, str]]:
+    return [(record.name, record.levelno, record.getMessage()) for record in caplog.records]
+
+
+async def test_unparseable_email_logs_the_reason(app: App, client: Client, caplog: pytest.LogCaptureFixture) -> None:
+    address = await secret_address(app)
+    caplog.set_level(logging.INFO, logger="reader.email.api")
+
+    assert await post(client, b"", address) == 204
+
+    assert dropped(caplog) == [("reader.email.api", logging.INFO, "email dropped: empty body")]
+
+
+@pytest.mark.parametrize(
+    ("to", "sender"),
+    [
+        pytest.param("save-unknown@mail.example.test", SENDER, id="unknown-recipient"),
+        pytest.param(None, "stranger@example.com", id="wrong-sender"),
+    ],
+)
+async def test_unknown_envelope_logs_without_addresses(
+    app: App, client: Client, caplog: pytest.LogCaptureFixture, to: str | None, sender: str
+) -> None:
+    address = await secret_address(app)
+    caplog.set_level(logging.INFO, logger="reader.email.api")
+
+    assert await post(client, kafka(), address if to is None else to, sender) == 204
+
+    assert dropped(caplog) == [("reader.email.api", logging.INFO, "email dropped: unknown recipient or sender")]
+    assert address not in caplog.text
+    assert sender not in caplog.text
 
 
 @pytest.mark.parametrize(("secret", "status"), [(WORKER_SECRET, 413), ("wrong-secret_0123456789", 403)])
