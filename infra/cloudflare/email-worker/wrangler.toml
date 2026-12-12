@@ -1,0 +1,7 @@
+name = "reader-email"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+BOT_URL = "https://reader.example.com"
+EMAIL_DOMAIN = "example.com"

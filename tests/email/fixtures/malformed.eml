@@ -1,0 +1,6 @@
+MIME-Version: 1.0
+Subject: Fwd: Broken multipart
+From: Reader <reader@example.com>
+Content-Type: multipart/mixed; boundary="never-used"
+
+This multipart body has no boundary lines at all.

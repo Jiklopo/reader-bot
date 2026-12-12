@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TEST_BOT_TOKEN = "42:TEST"
 WEBHOOK_SECRET = "test-secret_0123456789"
 WEBHOOK_PATH = "test-path_0123456789abcdef"
+WORKER_SECRET = "worker-secret_0123456789"
 
 
 def alembic_config(url: str) -> Config:
@@ -46,6 +47,7 @@ def make_settings(database_path: Path, **overrides: object) -> Settings:
         "email_domain": "mail.example.test",
         "anthropic_api_key": "test-anthropic-key",
         "telegraph_token": "test-telegraph-token",
+        "worker_secret": WORKER_SECRET,
     }
     return Settings(_env_file=None, **{**values, **overrides})  # pyright: ignore[reportCallIssue]
 

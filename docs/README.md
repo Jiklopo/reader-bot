@@ -8,6 +8,7 @@ Single source of truth for the project. There is no issue tracker: decisions liv
 docs/
 ├── README.md            this file: conventions + index
 ├── deploy.md            production deploy runbook
+├── deploy-email.md      email routing, worker and live check runbook (0002)
 ├── adrs/                architecture decision records
 │   └── NNNN-<slug>.md
 └── features/            one folder per epic
@@ -60,6 +61,6 @@ Subtasks are a checklist and are ticked off in place. Larger subtasks may get th
 |---|---|---|---|---|
 | 0000 | [foundation](features/0000-foundation/README.md) | Skeleton, tooling, compose, config, DB, users CLI, bot runner, deploy | — | Done |
 | 0001 | [links](features/0001-links/README.md) | Save links and forwarded posts, summaries, reading cards, Telegraph | 0000 | In progress |
-| 0002 | [email](features/0002-email/README.md) | Save forwarded newsletters through Cloudflare Email Routing | 0001 | Planned |
+| 0002 | [email](features/0002-email/README.md) | Save forwarded newsletters through Cloudflare Email Routing | 0001 | In progress |
 
 Stage order: 0000 → 0001 → 0002.

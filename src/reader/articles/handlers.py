@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from reader.articles.callbacks import CardAction, ListPage, OpenArticle, RetrySave, from_qt
 from reader.articles.card import View, card, list_view
 from reader.articles.helpers import first_http_url
-from reader.articles.ingestion import Candidate, IngestionService, link_candidate, post_candidate
+from reader.articles.ingestion import Candidate, IngestionService, IngestResult, link_candidate, post_candidate
 from reader.articles.processor import Processor
 from reader.articles.queue import QueueService
 from reader.articles.repository import ArticleRepository, Cursor
@@ -54,6 +54,15 @@ async def show(bot: Bot, query: CallbackQuery, view: View, toast: str | None = N
     await edit(bot, query, view)
 
 
+async def announce(bot: Bot, processor: Processor, chat_id: int, result: IngestResult) -> None:
+    if result.outcome != "saved":
+        _ = await bot.send_message(chat_id, DUPLICATE_TEXT[result.outcome])
+        return
+    _ = processor.schedule(result.article_id)
+    status = await bot.send_message(chat_id, SAVING_TEXT)
+    await processor.attach_status(result.article_id, status.chat.id, status.message_id)
+
+
 def position(data: CardAction | OpenArticle | ListPage) -> Cursor:
     return Cursor(from_qt(data.qt), data.id)
 
@@ -64,19 +73,14 @@ class ArticleHandlers:
         self.processor = processor
         self.telegraph = telegraph
 
-    async def save(self, message: Message, user: UserCtx) -> None:
+    async def save(self, message: Message, user: UserCtx, bot: Bot) -> None:
         candidate = candidate_of(message)
         if candidate is None:
             _ = await message.answer(HINT_TEXT)
             return
         async with self.sessions.begin() as session:
             result = await IngestionService(ArticleRepository(session)).ingest(user, candidate)
-        if result.outcome != "saved":
-            _ = await message.answer(DUPLICATE_TEXT[result.outcome])
-            return
-        _ = self.processor.schedule(result.article_id)
-        status = await message.answer(SAVING_TEXT)
-        await self.processor.attach_status(result.article_id, status.chat.id, status.message_id)
+        await announce(bot, self.processor, message.chat.id, result)
 
     async def next_command(self, message: Message, user: UserCtx) -> None:
         async with self.sessions.begin() as session:

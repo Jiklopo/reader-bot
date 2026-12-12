@@ -1,0 +1,18 @@
+MIME-Version: 1.0
+Date: Sun, 7 Dec 2026 10:00:00 +0300
+Message-ID: <CAF1ru-forward@mail.gmail.com>
+Subject: =?UTF-8?B?RndkOiDQmtCw0Log0YDQsNCx0L7RgtCw0LXRgiBETlM=?=
+From: Reader <reader@example.com>
+To: save-0123456789abcdef0123@mail.example.test
+Content-Type: text/plain; charset="UTF-8"
+Content-Transfer-Encoding: 8bit
+
+---------- Пересылаемое сообщение ---------
+От: ByteByteGo <bytebytego@substack.com>
+Дата: сб, 6 дек. 2026 г. в 17:31
+Тема: Как работает DNS
+Кому: <reader@example.com>
+
+
+Каждый запрос начинается с рекурсивного резолвера.
+Затем идут корневые серверы.

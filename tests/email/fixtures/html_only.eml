@@ -1,0 +1,21 @@
+MIME-Version: 1.0
+Date: Sun, 7 Dec 2026 11:00:00 +0000
+Subject: Fwd: EP191: Caching Strategies
+From: Reader <reader@example.com>
+To: save-0123456789abcdef0123@mail.example.test
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><head><title>Ignored title</title><style>p { color: red; }</style></head><body>
+<div dir=3D"ltr"><br><br><div class=3D"gmail_quote"><div dir=3D"ltr" class=
+=3D"gmail_attr">---------- Forwarded message ---------<br>From: <strong cla=
+ss=3D"gmail_sendername">ByteByteGo</strong> <span>&lt;<a href=3D"mailto:byt=
+ebytego@substack.com">bytebytego@substack.com</a>&gt;</span><br>Date: Sun, =
+Dec 7, 2026 at 6:02&#8239;PM<br>Subject: EP191: Caching Strategies<br>To: &lt=
+;<a href=3D"mailto:reader@example.com">reader@example.com</a>&gt;<br/></div><=
+br><br>
+<h1>Caching   Strategies</h1><p>Read-through &amp; write-through caches.</p>
+<script>alert("tracking")</script>
+<ul><li>Cache aside</li><li>Write behind</li></ul>
+<table><tr><td>TTL</td><td>Eviction</td></tr></table>
+</div></div></body></html>

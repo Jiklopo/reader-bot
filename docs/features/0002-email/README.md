@@ -1,11 +1,13 @@
 # Email
 
-**Status:** Planned
+**Status:** In progress
 **Depends on:** [0001-links](../0001-links/README.md)
 
 ## Goal
 
 Save newsletters (ByteByteGo first) into the same reading queue. The reader manually forwards selected emails from Gmail to their secret address; Cloudflare delivers them to the bot, which stores the text with a summary like any other article.
+
+Setup and the live check: [docs/deploy-email.md](../../deploy-email.md); Worker: [infra/cloudflare/email-worker](../../../infra/cloudflare/email-worker/README.md).
 
 ## Decisions
 
@@ -17,6 +19,11 @@ Save newsletters (ByteByteGo first) into the same reading queue. The reader manu
 - **Dedup key**: `email:` + hash of original Subject and original Date; falls back to a hash of the body if the forward block is missing. Duplicate rules are the same as in [0001](../0001-links/design.md).
 - **Summary**: same summarizer and truncation as links.
 - **Reading**: `source=email`, no `url`; the card offers "📖 Читать" through Telegraph.
+- **Payload**: the Worker POSTs the raw MIME message (`Content-Type: message/rfc822`) with `X-Worker-Secret`,
+  `X-Envelope-To` and `X-Envelope-From` to `/hooks/email`; the bot parses it with the stdlib `email` package.
+  Bad secret → 403, over 10 MiB → 413, everything else → 204.
+- **Notification**: a saved email gets the same Telegram flow as a link: "⏳ Сохраняю…", edited into "✅ <title>" or
+  "⚠️ <title> сохранён без саммари"; duplicates answer "↩️ Уже в очереди" / "↩️ Возвращено в очередь".
 - **Fallback idea** (not planned): Gmail label + IMAP polling.
 
 ## Scope
@@ -31,23 +38,23 @@ Save newsletters (ByteByteGo first) into the same reading queue. The reader manu
 
 ## Subtasks
 
-- [ ] Gmail forward block parser with table tests on recorded ByteByteGo forwards
-- [ ] HTML → text conversion
-- [ ] Bot endpoint: worker secret, recipient and sender checks, silent drop
-- [ ] Ingestion for `source=email` reusing the 0001 service and processor
-- [ ] Cloudflare Email Worker and Email Routing setup notes
+- [x] Gmail forward block parser with table tests on recorded ByteByteGo forwards
+- [x] HTML → text conversion
+- [x] Bot endpoint: worker secret, recipient and sender checks, silent drop
+- [x] Ingestion for `source=email` reusing the 0001 service and processor
+- [x] Cloudflare Email Worker and Email Routing setup notes
 - [ ] Live check: forward a real ByteByteGo email end to end
 
 ## Testing
 
-- [ ] Endpoint via aiohttp test client POST: valid email saved; wrong secret, unknown recipient, wrong sender produce no row and no Bot API call
-- [ ] Duplicate forward answers like a duplicate link
+- [x] Endpoint via aiohttp test client POST: valid email saved; wrong secret, unknown recipient, wrong sender produce no row and no Bot API call
+- [x] Duplicate forward answers like a duplicate link
 - [ ] Mutation score ≥90%
 
 ## Open questions
 
-- Exact payload format between the Worker and the bot (raw MIME or pre-parsed fields).
-- Should the bot notify the reader in Telegram when an email is saved, and with what wording?
+- Test fixtures follow Gmail's forward format (EN + RU) but are not recorded ByteByteGo forwards; swap in real
+  recordings after the live check.
 
 ## Folder contents
 

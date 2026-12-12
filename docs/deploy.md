@@ -41,6 +41,7 @@ cp .env.example .env
 | `EMAIL_DOMAIN` | domain used for `save-…@<domain>` addresses |
 | `ANTHROPIC_API_KEY` | Anthropic API key for summaries; `ANTHROPIC_MODEL` defaults to `claude-haiku-5-5` |
 | `TELEGRAPH_TOKEN` | from `make cli args="telegraph create-account"` (step 5); `TELEGRAPH_AUTHOR` defaults to `Reader` |
+| `WORKER_SECRET` | `openssl rand -hex 32`; shared with the Email Worker, see [deploy-email.md](deploy-email.md) |
 
 `BOT_MODE=webhook` is set by `compose.prod.yaml`. The bot refuses to start in webhook mode with missing or weak values.
 
@@ -54,7 +55,7 @@ make up
 ```
 
 - Run `make migrate` before the first `make cli`: the CLI needs the `users` table (`make cli` also runs `migrate` first).
-- `user add` prints the secret address `save-<random>@<EMAIL_DOMAIN>`; keep it for epic 0002.
+- `user add` prints the secret address `save-<random>@<EMAIL_DOMAIN>`; email setup: [deploy-email.md](deploy-email.md).
 - `telegraph create-account` runs once and prints `TELEGRAPH_TOKEN=<token>`: paste that line into `.env`.
 - `make up` waits for the health check. On every start the bot calls `setWebhook` with
   `PUBLIC_BASE_URL/tg/WEBHOOK_PATH` and the secret token, so there is no manual webhook step.

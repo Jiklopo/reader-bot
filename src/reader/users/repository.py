@@ -17,6 +17,9 @@ class UserRepository:
     async def by_telegram_id(self, telegram_id: int) -> User | None:
         return await self.session.scalar(select(User).where(User.telegram_id == telegram_id))
 
+    async def by_secret_address(self, address: str) -> User | None:
+        return await self.session.scalar(select(User).where(User.secret_address == address))
+
     async def all(self) -> Sequence[User]:
         return (await self.session.scalars(select(User).order_by(User.telegram_id))).all()
 

@@ -17,6 +17,7 @@ from reader.core.db import make_engine, make_sessionmaker
 from reader.core.middleware import UserCtx, WhitelistMiddleware
 from reader.core.runner import serve
 from reader.core.web import make_web_app
+from reader.email import api as email_api
 from reader.users import handlers as user_handlers
 from reader.users.repository import UserRepository
 from reader.users.service import UserService
@@ -68,6 +69,8 @@ def build_app(  # noqa: PLR0913
         processor=Processor(sessions, bot, Fetcher(http_client, resolver), summarizer),
         web=make_web_app(settings, dispatcher, bot),
     )
+    endpoint = email_api.EmailEndpoint(settings.worker_secret, sessions, bot, app.processor)
+    _ = app.web.router.add_post(email_api.ROUTE, endpoint.handle)
     _ = dispatcher.errors.register(log_error)
     _ = dispatcher.update.outer_middleware(WhitelistMiddleware(app.load_user))
     _ = dispatcher.include_router(user_handlers.make_router())

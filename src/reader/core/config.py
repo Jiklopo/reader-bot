@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-haiku-5-5"
     telegraph_token: SecretStr = SecretStr("")
     telegraph_author: str = "Reader"
+    worker_secret: SecretStr = SecretStr("")
 
     @model_validator(mode="after")
     def check_webhook_mode(self) -> Self:
