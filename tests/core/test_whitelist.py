@@ -1,5 +1,4 @@
 import pytest
-from aiogram import Router
 from aiogram.methods import SendMessage
 from aiogram.types import Message
 
@@ -31,7 +30,8 @@ async def test_whitelisted_user_plain_text_is_not_a_start(app: App, feed: Feed, 
 
     await feed(message(KNOWN, "hello"))
 
-    assert session.calls == []
+    [reply] = session.of(SendMessage)
+    assert reply.text == "Пришли ссылку или перешли пост"
 
 
 async def test_handlers_receive_the_whitelisted_user(app: App, feed: Feed) -> None:
@@ -41,9 +41,7 @@ async def test_handlers_receive_the_whitelisted_user(app: App, feed: Feed) -> No
     async def capture(_message: Message, user: UserCtx) -> None:
         seen.append(user)
 
-    router = Router()
-    _ = router.message.register(capture)
-    _ = app.dispatcher.include_router(router)
+    _ = app.dispatcher.message.register(capture)
 
     await feed(message(KNOWN, "hello"))
 

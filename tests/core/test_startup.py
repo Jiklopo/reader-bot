@@ -79,7 +79,7 @@ async def test_polling_deletes_webhook_once_and_polls_used_update_types(app: App
 
     assert len(session.of(DeleteWebhook)) == 1
     assert session.of(SetWebhook) == []
-    assert poll.allowed_updates == app.dispatcher.resolve_used_update_types() == ["message"]
+    assert poll.allowed_updates == app.dispatcher.resolve_used_update_types() == ["callback_query", "message"]
     assert health.status_code == 200
     assert counts == {"startup": 1, "shutdown": 1}
     assert app.http_client.is_closed
@@ -100,7 +100,7 @@ async def test_webhook_sets_url_and_secret_on_start(webhook_app: App) -> None:
 
     assert call.url == f"https://reader.example.test/tg/{WEBHOOK_PATH}"
     assert call.secret_token == WEBHOOK_SECRET
-    assert call.allowed_updates == ["message"]
+    assert call.allowed_updates == ["callback_query", "message"]
     assert session.of(DeleteWebhook) == []
     assert session.of(GetUpdates) == []
     assert counts == {"startup": 1, "shutdown": 1}

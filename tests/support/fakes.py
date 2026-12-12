@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 
 DEFAULT_SUMMARY = "Короткое саммари."
 PUBLIC_IP = "93.184.216.34"
@@ -36,6 +37,21 @@ class FakeSummarizer:
 
     async def aclose(self) -> None:
         self.closed = True
+
+
+class FakeTelegraph:
+    def __init__(self) -> None:
+        self.pages: list[tuple[str, str]] = []
+        self.error: Exception | None = None
+        self.meanwhile: Callable[[], Awaitable[None]] | None = None
+
+    async def create_page(self, title: str, content: str) -> str:
+        if self.meanwhile is not None:
+            await self.meanwhile()
+        if self.error is not None:
+            raise self.error
+        self.pages.append((title, content))
+        return f"https://telegra.ph/fake-{len(self.pages)}"
 
 
 class FakeResolver:

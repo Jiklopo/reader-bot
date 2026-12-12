@@ -49,11 +49,14 @@ class Processor:
 
     def schedule(self, article_id: int) -> asyncio.Task[None]:
         task = self._tasks.get(article_id)
-        if task is None:
+        if task is None or task.done():
             task = asyncio.create_task(self._run(article_id))
             self._tasks[article_id] = task
-            task.add_done_callback(lambda _: self._tasks.pop(article_id, None))
+            task.add_done_callback(self._forget)
         return task
+
+    def _forget(self, task: asyncio.Task[None]) -> None:
+        self._tasks = {key: value for key, value in self._tasks.items() if value is not task}
 
     async def attach_status(self, article_id: int, chat_id: int, message_id: int) -> None:
         async with self.sessions.begin() as session:

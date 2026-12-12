@@ -308,6 +308,22 @@ async def test_schedule_returns_the_in_flight_task(app: App, user: UserCtx, summ
     await app.processor.drain()
 
 
+async def test_schedule_right_after_a_run_finished_starts_a_new_run(
+    app: App, user: UserCtx, session: FakeSession
+) -> None:
+    article_id = await save(app, user, email_candidate("text"))
+    first = app.processor.schedule(article_id)
+    _ = await session.wait_for(EditMessageText)
+
+    second = app.processor.schedule(article_id)
+
+    assert first.done()
+    assert second is not first
+    assert not second.done()
+    await app.processor.drain()
+    assert second.done()
+
+
 async def test_row_committed_before_schedule_is_processed_and_visible(app: App, user: UserCtx) -> None:
     article_id = await save(app, user, email_candidate("text"))
 

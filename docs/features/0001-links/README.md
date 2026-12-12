@@ -30,18 +30,18 @@ The core of the bot: the reader sends a link or forwards a Telegram post, the bo
 - [x] Article repository
 - [x] Ingestion service: create, duplicate, restore outcomes
 - [x] Processor: background task, `pending` → `done` / `failed`, message edit, resume on startup
-- [ ] Message handler for links and forwarded posts
-- [ ] Card rendering and `/next` with "Следующая", "Прочитано", "Удалить"
-- [ ] `/random` with "🎲 Ещё случайная"
-- [ ] `/list` with cursor pagination and opening a card from the list
-- [ ] "🔄 Повторить" on the save message and on failed cards
-- [ ] Telegraph client, `FakeTelegraph`, one-time account creation, "📖 Читать"
+- [x] Message handler for links and forwarded posts
+- [x] Card rendering and `/next` with "Следующая", "Прочитано", "Удалить"
+- [x] `/random` with "🎲 Ещё случайная"
+- [x] `/list` with cursor pagination and opening a card from the list
+- [x] "🔄 Повторить" on the save message and on failed cards
+- [x] Telegraph client, `FakeTelegraph`, one-time account creation, "📖 Читать"
 - [ ] Live tests marked `live` for Anthropic, Telegraph and Habr
 - [ ] Mutation score ≥90%
 
 ## Testing
 
-- [ ] Integration via `dispatcher.feed_update` + `FakeSession` for every user story in [spec.md](spec.md)
+- [x] Integration via `dispatcher.feed_update` + `FakeSession` for every user story in [spec.md](spec.md)
 - [ ] Summary prompt checked on a few real Russian and English articles in live runs: language, length, no intro phrases
 
 ## Open questions
