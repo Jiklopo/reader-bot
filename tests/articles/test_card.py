@@ -231,6 +231,31 @@ async def test_retry_on_failed_card_reprocesses_and_edits_the_save_message(
     assert (status.chat_id, status.message_id, status.text) == (CHAT, 1, f"✅ {HABR_TITLE}")
 
 
+async def test_card_retry_is_processed_even_if_the_card_cannot_be_edited(
+    app: App, feed: Feed, session: FakeSession, http_recorder: Recorder
+) -> None:
+    _ = await make_user(app)
+    await feed(link(CHAT, HABR_URL))
+    await app.processor.drain()
+    [failed] = await all_articles(app)
+    http_recorder.responses = [
+        httpx.Response(
+            200, headers={"content-type": "text/html"}, content=(FIXTURES / "habr_ru_1119024.html").read_bytes()
+        )
+    ]
+    session.fail_next(
+        EditMessageText, TelegramBadRequest(EditMessageText(text="x"), "Bad Request: message can't be edited")
+    )
+
+    await feed(callback(CHAT, card_data("y", "q", failed), message_id=CARD))
+    await app.processor.drain()
+
+    row = await load(app, failed.id)
+    assert (row.processing_status, row.title) == ("done", HABR_TITLE)
+    status = edited(session)
+    assert (status.message_id, status.text) == (1, f"✅ {HABR_TITLE}")
+
+
 async def test_retry_on_card_that_is_not_failed_only_rerenders(app: App, feed: Feed, session: FakeSession) -> None:
     user = await make_user(app)
     article = await seed(app, user, "fine")

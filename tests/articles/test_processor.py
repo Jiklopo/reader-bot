@@ -14,6 +14,7 @@ from reader.app import App
 from reader.articles.helpers import head_tail
 from reader.articles.ingestion import Candidate, IngestionService, link_candidate, post_candidate
 from reader.articles.models import Article
+from reader.articles.queue import QueueService
 from reader.articles.repository import ArticleRepository
 from reader.articles.summarizer import SummarizeError
 from reader.core.middleware import UserCtx
@@ -322,6 +323,47 @@ async def test_schedule_right_after_a_run_finished_starts_a_new_run(
     assert not second.done()
     await app.processor.drain()
     assert second.done()
+
+
+async def test_retry_while_failure_is_being_reported_runs_again(
+    app: App, user: UserCtx, session: FakeSession, summarizer: FakeSummarizer
+) -> None:
+    summarizer.error = SummarizeError("down")
+    article_id = await save(app, user, email_candidate("text"))
+    gate = session.gates[EditMessageText] = asyncio.Event()
+    first = app.processor.schedule(article_id)
+    _ = await session.wait_for(EditMessageText)
+    summarizer.error = None
+    async with app.sessions.begin() as db:
+        assert await QueueService(ArticleRepository(db)).retry_owned(user, article_id)
+
+    again = app.processor.schedule(article_id)
+
+    assert again is first
+    gate.set()
+    await app.processor.drain()
+    assert (await load(app, article_id)).processing_status == "done"
+    assert summarizer.inputs == ["text", "text"]
+    assert [call.text for call in session.of(EditMessageText)] == [
+        "⚠️ Newsletter сохранён без саммари",
+        "✅ Newsletter",
+    ]
+
+
+async def test_schedule_while_running_does_not_run_a_finished_article_again(
+    app: App, user: UserCtx, summarizer: FakeSummarizer
+) -> None:
+    summarizer.gate = asyncio.Event()
+    article_id = await save(app, user, email_candidate("text"))
+    _ = app.processor.schedule(article_id)
+    await summarizer.wait_for_calls(1)
+
+    _ = app.processor.schedule(article_id)
+    summarizer.gate.set()
+    await app.processor.drain()
+
+    assert summarizer.inputs == ["text"]
+    assert (await load(app, article_id)).processing_status == "done"
 
 
 async def test_row_committed_before_schedule_is_processed_and_visible(app: App, user: UserCtx) -> None:

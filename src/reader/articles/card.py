@@ -1,14 +1,11 @@
 from dataclasses import dataclass
-from typing import Literal
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from reader.articles.callbacks import CardAction, ListPage, OpenArticle, to_qt
 from reader.articles.models import Article
 from reader.articles.processor import RETRY_TEXT
-from reader.articles.queue import Page
-
-type Mode = Literal["q", "r"]
+from reader.articles.queue import Action, Mode, Page
 
 MAX_MESSAGE_CHARS = 4096
 MAX_TITLE_CHARS = 256
@@ -64,7 +61,7 @@ def _button(text: str, action: CardAction) -> InlineKeyboardButton:
 def card_markup(article: Article, mode: Mode) -> InlineKeyboardMarkup:
     qt = to_qt(article.queued_at)
 
-    def action(a: Literal["n", "r", "d", "t", "y"]) -> CardAction:
+    def action(a: Action) -> CardAction:
         return CardAction(a=a, m=mode, id=article.id, qt=qt)
 
     rows = [

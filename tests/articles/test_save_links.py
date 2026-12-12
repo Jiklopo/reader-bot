@@ -2,6 +2,7 @@ import asyncio
 from pathlib import Path
 
 import httpx
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.methods import AnswerCallbackQuery, EditMessageText, SendMessage
 
 from reader.app import App
@@ -221,6 +222,42 @@ async def test_retry_on_article_that_is_not_failed_is_only_answered(
         before.title,
     )
     assert len(http_recorder.requests) == 1
+
+
+async def test_link_is_processed_even_if_saving_message_fails(
+    app: App, feed: Feed, session: FakeSession, http_recorder: Recorder
+) -> None:
+    _ = await make_user(app)
+    http_recorder.responses = [habr_page()]
+    session.fail_next(SendMessage, TelegramNetworkError(SendMessage(chat_id=CHAT, text="x"), "timeout"))
+
+    await feed(link(CHAT, HABR_URL))
+    await app.processor.drain()
+
+    [article] = await all_articles(app)
+    assert (article.processing_status, article.title, article.status_message_id) == ("done", HABR_TITLE, None)
+    assert session.of(EditMessageText) == []
+
+
+async def test_retry_is_processed_even_if_the_query_is_too_old(
+    app: App, feed: Feed, session: FakeSession, http_recorder: Recorder
+) -> None:
+    _ = await make_user(app)
+    await feed(link(CHAT, HABR_URL))
+    await app.processor.drain()
+    [article] = await all_articles(app)
+    http_recorder.responses = [habr_page()]
+    session.fail_next(
+        AnswerCallbackQuery,
+        TelegramBadRequest(AnswerCallbackQuery(callback_query_id="x"), "Bad Request: query is too old"),
+    )
+
+    await feed(callback(CHAT, RetrySave(id=article.id).pack(), message_id=1))
+    await app.processor.drain()
+
+    row = await load(app, article.id)
+    assert (row.processing_status, row.title) == ("done", HABR_TITLE)
+    assert edited(session).text == f"✅ {HABR_TITLE}"
 
 
 async def test_restart_finishes_pending_link_and_edits_its_saving_message(

@@ -10,7 +10,6 @@ from reader.articles.callbacks import CardAction, ListPage, OpenArticle, RetrySa
 from reader.articles.card import View, card, list_view
 from reader.articles.helpers import first_http_url
 from reader.articles.ingestion import Candidate, IngestionService, link_candidate, post_candidate
-from reader.articles.models import Article
 from reader.articles.processor import Processor
 from reader.articles.queue import QueueService
 from reader.articles.repository import ArticleRepository, Cursor
@@ -59,12 +58,6 @@ def position(data: CardAction | OpenArticle | ListPage) -> Cursor:
     return Cursor(from_qt(data.qt), data.id)
 
 
-async def following(queue: QueueService, user: UserCtx, data: CardAction) -> View:
-    if data.m == "r":
-        return card(await queue.random(user, exclude=data.id), "r")
-    return card(await queue.next_after(user, position(data)), "q")
-
-
 class ArticleHandlers:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], processor: Processor, telegraph: Telegraph) -> None:
         self.sessions = sessions
@@ -81,9 +74,9 @@ class ArticleHandlers:
         if result.outcome != "saved":
             _ = await message.answer(DUPLICATE_TEXT[result.outcome])
             return
+        _ = self.processor.schedule(result.article_id)
         status = await message.answer(SAVING_TEXT)
         await self.processor.attach_status(result.article_id, status.chat.id, status.message_id)
-        _ = self.processor.schedule(result.article_id)
 
     async def next_command(self, message: Message, user: UserCtx) -> None:
         async with self.sessions.begin() as session:
@@ -106,8 +99,8 @@ class ArticleHandlers:
         if not retried:
             _ = await query.answer()
             return
-        await show(bot, query, View(SAVING_TEXT))
         _ = self.processor.schedule(callback_data.id)
+        await show(bot, query, View(SAVING_TEXT))
 
     async def list_page(self, query: CallbackQuery, callback_data: ListPage, user: UserCtx, bot: Bot) -> None:
         async with self.sessions.begin() as session:
@@ -124,45 +117,31 @@ class ArticleHandlers:
         await show(bot, query, view, None if article else STALE_TEXT)
 
     async def card_action(self, query: CallbackQuery, callback_data: CardAction, user: UserCtx, bot: Bot) -> None:
-        retried = False
-        async with self.sessions.begin() as session:
-            queue = QueueService(ArticleRepository(session))
-            article = await queue.current(user, callback_data.id, from_qt(callback_data.qt))
-            if article is not None and callback_data.a == "r":
-                queue.mark_read(article)
-            elif article is not None and callback_data.a == "d":
-                queue.soft_delete(article)
-            elif article is not None and callback_data.a == "y":
-                retried = queue.retry(article)
-            if article is not None and callback_data.a in {"y", "t"}:
-                view = card(article, callback_data.m)
-            else:
-                view = await following(queue, user, callback_data)
-        await show(bot, query, view, None if article else STALE_TEXT)
-        if retried:
-            _ = self.processor.schedule(callback_data.id)
+        await self._apply(query, callback_data, user, bot)
 
     async def read(self, query: CallbackQuery, callback_data: CardAction, user: UserCtx, bot: Bot) -> None:
-        article = await self._current(user, callback_data)
-        if article is None or article.url is not None or article.telegraph_url is not None:
-            await self.card_action(query, callback_data, user, bot)
-            return
-        try:
-            url = await self.telegraph.create_page(article.title, article.content)
-        except TelegraphError as error:
-            logger.warning("telegraph page for article %s failed: %s", article.id, error)
-            _ = await query.answer(TELEGRAPH_ERROR_TEXT)
-            return
+        async with self.sessions.begin() as session:
+            article = await QueueService(ArticleRepository(session)).needs_page(user, position(callback_data))
+        url = None
+        if article is not None:
+            try:
+                url = await self.telegraph.create_page(article.title, article.content)
+            except TelegraphError as error:
+                logger.warning("telegraph page for article %s failed: %s", article.id, error)
+                _ = await query.answer(TELEGRAPH_ERROR_TEXT)
+                return
+        await self._apply(query, callback_data, user, bot, url)
+
+    async def _apply(
+        self, query: CallbackQuery, data: CardAction, user: UserCtx, bot: Bot, page_url: str | None = None
+    ) -> None:
         async with self.sessions.begin() as session:
             queue = QueueService(ArticleRepository(session))
-            article = await queue.current(user, callback_data.id, from_qt(callback_data.qt))
-            if article is not None:
-                queue.ensure_telegraph(article, url)
-        await self.card_action(query, callback_data, user, bot)
-
-    async def _current(self, user: UserCtx, data: CardAction) -> Article | None:
-        async with self.sessions.begin() as session:
-            return await QueueService(ArticleRepository(session)).current(user, data.id, from_qt(data.qt))
+            outcome = await queue.apply(user, data.a, data.m, position(data), page_url)
+            view = card(outcome.shown, data.m)
+        if outcome.retried:
+            _ = self.processor.schedule(data.id)
+        await show(bot, query, view, STALE_TEXT if outcome.stale else None)
 
 
 async def unknown_callback(query: CallbackQuery) -> None:

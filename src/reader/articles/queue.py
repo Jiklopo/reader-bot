@@ -2,6 +2,7 @@ import secrets
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 
 from reader.articles.models import Article
 from reader.articles.repository import ArticleRepository, Cursor
@@ -10,12 +11,22 @@ from reader.core.middleware import UserCtx
 
 PAGE_SIZE = 10
 
+type Action = Literal["n", "r", "d", "t", "y"]
+type Mode = Literal["q", "r"]
+
 
 @dataclass(frozen=True)
 class Page:
     items: Sequence[Article]
     has_prev: bool
     has_next: bool
+
+
+@dataclass(frozen=True)
+class Outcome:
+    shown: Article | None
+    stale: bool = False
+    retried: bool = False
 
 
 def cursor_of(article: Article) -> Cursor:
@@ -62,13 +73,36 @@ class QueueService:
             return None
         return article
 
-    def mark_read(self, article: Article) -> None:
-        article.status = "read"
-        article.read_at = self.clock()
+    async def apply(
+        self, user: UserCtx, action: Action, mode: Mode, cursor: Cursor, page_url: str | None = None
+    ) -> Outcome:
+        article = await self.current(user, cursor.id, cursor.queued_at)
+        if article is None:
+            return Outcome(await self.following(user, mode, cursor), stale=True)
+        if action == "y":
+            return Outcome(article, retried=self.retry(article))
+        if action == "t":
+            if article.telegraph_url is None:
+                article.telegraph_url = page_url
+            return Outcome(article)
+        if action == "r":
+            article.status = "read"
+            article.read_at = self.clock()
+        elif action == "d":
+            article.status = "deleted"
+            article.deleted_at = self.clock()
+        return Outcome(await self.following(user, mode, cursor))
 
-    def soft_delete(self, article: Article) -> None:
-        article.status = "deleted"
-        article.deleted_at = self.clock()
+    async def following(self, user: UserCtx, mode: Mode, cursor: Cursor) -> Article | None:
+        if mode == "r":
+            return await self.random(user, exclude=cursor.id)
+        return await self.next_after(user, cursor)
+
+    async def needs_page(self, user: UserCtx, cursor: Cursor) -> Article | None:
+        article = await self.current(user, cursor.id, cursor.queued_at)
+        if article is None or article.url is not None or article.telegraph_url is not None:
+            return None
+        return article
 
     def retry(self, article: Article) -> bool:
         if article.processing_status != "failed":
@@ -79,7 +113,3 @@ class QueueService:
     async def retry_owned(self, user: UserCtx, article_id: int) -> bool:
         article = await self.articles.owned(user.id, article_id)
         return article is not None and self.retry(article)
-
-    def ensure_telegraph(self, article: Article, url: str) -> None:
-        if article.telegraph_url is None:
-            article.telegraph_url = url

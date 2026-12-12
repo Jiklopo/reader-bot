@@ -29,6 +29,7 @@ class FakeSession(BaseSession):
         super().__init__()
         self.calls: list[AnyMethod] = []
         self._failures: dict[type[AnyMethod], list[Exception]] = {}
+        self.gates: dict[type[AnyMethod], asyncio.Event] = {}
         self._message_ids = 0
         self._recorded = asyncio.Event()
         self._long_poll = asyncio.Event()
@@ -57,6 +58,9 @@ class FakeSession(BaseSession):
     ) -> TelegramType:
         self.calls.append(method)
         self._recorded.set()
+        gate = self.gates.get(type(method))
+        if gate is not None:
+            _ = await gate.wait()
         failures = self._failures.get(type(method))
         if failures:
             raise failures.pop(0)

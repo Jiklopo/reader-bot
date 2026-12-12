@@ -46,6 +46,7 @@ class Processor:
         self.extractor = extractor
         self._limit = asyncio.Semaphore(CONCURRENCY)
         self._tasks: dict[int, asyncio.Task[None]] = {}
+        self._rerun: set[int] = set()
 
     def schedule(self, article_id: int) -> asyncio.Task[None]:
         task = self._tasks.get(article_id)
@@ -53,6 +54,8 @@ class Processor:
             task = asyncio.create_task(self._run(article_id))
             self._tasks[article_id] = task
             task.add_done_callback(self._forget)
+        else:
+            self._rerun.add(article_id)
         return task
 
     def _forget(self, task: asyncio.Task[None]) -> None:
@@ -85,10 +88,14 @@ class Processor:
         _ = await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _run(self, article_id: int) -> None:
-        try:
-            await self._process(article_id)
-        except Exception:
-            logger.exception("processing article %s crashed", article_id)
+        while True:
+            self._rerun.discard(article_id)
+            try:
+                await self._process(article_id)
+            except Exception:
+                logger.exception("processing article %s crashed", article_id)
+            if article_id not in self._rerun:
+                return
 
     async def _process(self, article_id: int) -> None:
         async with self.sessions.begin() as session:
