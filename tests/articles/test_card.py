@@ -285,3 +285,16 @@ async def test_callback_without_message_is_answered_without_edit(app: App, feed:
 
     assert [type(call) for call in session.calls] == [AnswerCallbackQuery]
     assert (await load(app, article.id)).status == "read"
+
+
+@pytest.mark.parametrize("action", ["n", "r", "d"])
+async def test_card_actions_other_than_retry_do_not_start_processing(app: App, feed: Feed, action: str) -> None:
+    user = await make_user(app)
+    post = await seed(
+        app, user, "Пост", url=None, source="telegram", content="Пост\nтекст", processing_status="pending", summary=None
+    )
+
+    await feed(callback(CHAT, card_data(action, "q", post), message_id=CARD))
+    await app.processor.drain()
+
+    assert (await load(app, post.id)).processing_status == "pending"
