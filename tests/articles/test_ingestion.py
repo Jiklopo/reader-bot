@@ -167,19 +167,6 @@ async def test_conflict_without_a_row_raises(app: App) -> None:
             _ = await IngestionService(Vanishing(session), clock).ingest(user, link_candidate(LINK))
 
 
-async def test_attach_status_stores_the_save_message(app: App) -> None:
-    user = await reader(app)
-    result = await ingest(app, user, link_candidate(LINK), Clock())
-
-    async with app.sessions.begin() as session:
-        service = IngestionService(ArticleRepository(session))
-        await service.attach_status(result.article_id, 1001, 77)
-        await service.attach_status(999_999, 1, 1)
-
-    saved = await article(app, result.article_id)
-    assert (saved.status_chat_id, saved.status_message_id) == (1001, 77)
-
-
 async def test_default_clock_is_aware_utc_now(app: App) -> None:
     user = await reader(app)
     before = datetime.now(UTC)

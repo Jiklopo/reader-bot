@@ -1,13 +1,25 @@
+import asyncio
 import re
-from collections.abc import AsyncIterator
+import ssl
+from collections.abc import AsyncIterator, Iterable
 from pathlib import Path
+from typing import override
 
+import httpcore
 import httpx
 import pytest
 
 from reader.articles.extractor import ExtractError, extract
-from reader.articles.fetcher import MAX_BYTES, Fetcher, FetchError, SystemResolver
-from tests.support.fakes import FakeResolver
+from reader.articles.fetcher import (
+    MAX_BYTES,
+    Fetcher,
+    FetchError,
+    PublicBackend,
+    SocketOption,
+    SystemResolver,
+    fetch_client,
+)
+from tests.support.fakes import PUBLIC_IP, FakeResolver
 from tests.support.recorder import Recorder
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -254,3 +266,146 @@ async def test_fetch_checks_every_hop_even_on_a_redirect_following_client(http_r
             _ = await fetcher(client).fetch(URL)
 
     assert [str(request.url) for request in http_recorder.requests] == [URL]
+
+
+async def test_fetch_gives_up_after_the_total_deadline(
+    client: httpx.AsyncClient, http_recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("reader.articles.fetcher.TOTAL_SECONDS", 0.05)
+    stalled = asyncio.Event()
+
+    async def trickle() -> AsyncIterator[bytes]:
+        yield b"<html>"
+        _ = await stalled.wait()
+        yield b"</html>"
+
+    http_recorder.responses = [httpx.Response(200, headers=HTML, content=trickle())]
+
+    with pytest.raises(FetchError, match=r"^timeout$"):
+        _ = await fetcher(client).fetch(URL)
+
+
+OK_RESPONSE = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 15\r\n\r\n<html>ok</html>"
+
+
+class WireStream(httpcore.AsyncMockStream):
+    def __init__(self, buffer: list[bytes]) -> None:
+        super().__init__(buffer)
+        self.written = b""
+        self.server_hostname: str | None = None
+
+    @override
+    async def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        self.written += buffer
+
+    @override
+    async def start_tls(
+        self, ssl_context: ssl.SSLContext, server_hostname: str | None = None, timeout: float | None = None
+    ) -> httpcore.AsyncNetworkStream:
+        self.server_hostname = server_hostname
+        return self
+
+
+class Wire(httpcore.AsyncNetworkBackend):
+    def __init__(self, refused: Iterable[str] = ()) -> None:
+        self.refused = set(refused)
+        self.connects: list[tuple[str, int, float | None]] = []
+        self.streams: list[WireStream] = []
+        self.sleeps: list[float] = []
+
+    @override
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[SocketOption] | None = None,
+    ) -> httpcore.AsyncNetworkStream:
+        self.connects.append((host, port, timeout))
+        if host in self.refused:
+            raise httpcore.ConnectError(f"{host} refused")
+        stream = WireStream([OK_RESPONSE])
+        self.streams.append(stream)
+        return stream
+
+    @override
+    async def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+
+
+class Rebinding(FakeResolver):
+    def __init__(self, *answers: list[str]) -> None:
+        super().__init__()
+        self.answers = list(answers)
+
+    @override
+    async def resolve(self, host: str) -> list[str]:
+        self.lookups.append(host)
+        return self.answers.pop(0)
+
+
+async def test_fetch_client_connects_to_the_checked_address_with_original_host_and_sni() -> None:
+    wire = Wire()
+    resolver = FakeResolver()
+
+    async with fetch_client(resolver, wire) as client:
+        page = await Fetcher(client, resolver).fetch("https://habr.com/ru/articles/1/")
+
+    assert page.html == b"<html>ok</html>"
+    assert wire.connects == [(PUBLIC_IP, 443, 15)]
+    [stream] = wire.streams
+    assert stream.server_hostname == "habr.com"
+    assert stream.written.startswith(b"GET /ru/articles/1/ HTTP/1.1\r\nHost: habr.com\r\n")
+
+
+async def test_fetch_client_blocks_a_host_rebound_to_a_private_address_after_the_check() -> None:
+    wire = Wire()
+    resolver = Rebinding([PUBLIC_IP], ["169.254.169.254"])
+
+    async with fetch_client(resolver, wire) as client:
+        with pytest.raises(FetchError, match=r"^blocked$"):
+            _ = await Fetcher(client, resolver).fetch("http://rebind.example/")
+
+    assert resolver.lookups == ["rebind.example", "rebind.example"]
+    assert wire.connects == []
+
+
+async def test_fetch_client_tries_the_next_checked_address_when_one_refuses() -> None:
+    wire = Wire(refused=["2606:2800:220:1::1"])
+    resolver = FakeResolver({"habr.com": ["2606:2800:220:1::1", PUBLIC_IP]})
+
+    async with fetch_client(resolver, wire) as client:
+        page = await Fetcher(client, resolver).fetch("http://habr.com/")
+
+    assert page.html == b"<html>ok</html>"
+    assert [(host, port) for host, port, _ in wire.connects] == [("2606:2800:220:1::1", 80), (PUBLIC_IP, 80)]
+
+
+async def test_fetch_client_reports_refusal_of_the_last_address() -> None:
+    wire = Wire(refused=[PUBLIC_IP])
+    resolver = FakeResolver()
+
+    async with fetch_client(resolver, wire) as client:
+        with pytest.raises(FetchError, match=rf"^request failed: {re.escape(PUBLIC_IP)} refused$"):
+            _ = await Fetcher(client, resolver).fetch("http://habr.com/")
+
+
+async def test_fetch_client_ignores_proxy_settings_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HTTP_PROXY", "http://10.9.9.9:3128")
+    monkeypatch.setenv("ALL_PROXY", "http://10.9.9.9:3128")
+    wire = Wire()
+    resolver = FakeResolver()
+
+    async with fetch_client(resolver, wire) as client:
+        _ = await Fetcher(client, resolver).fetch("http://habr.com/")
+
+    assert [host for host, _, _ in wire.connects] == [PUBLIC_IP]
+
+
+async def test_public_backend_delegates_sleep() -> None:
+    wire = Wire()
+
+    await PublicBackend(FakeResolver(), wire).sleep(0.25)
+
+    assert wire.sleeps == [0.25]

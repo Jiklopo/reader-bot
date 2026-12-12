@@ -155,3 +155,27 @@ def test_run_exits_when_database_dir_is_not_writable(tmp_path: Path, monkeypatch
 
 def test_check_database_dir_accepts_writable_dir(tmp_path: Path) -> None:
     runner.check_database_dir(tmp_path / "reader.db")
+
+
+def test_run_in_webhook_mode_exits_without_telegraph_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = {
+        "DATABASE_PATH": str(tmp_path / "reader.db"),
+        "BOT_MODE": "webhook",
+        "BOT_TOKEN": "1:ENV",
+        "WEBHOOK_SECRET": WEBHOOK_SECRET,
+        "WEBHOOK_PATH": WEBHOOK_PATH,
+        "PUBLIC_BASE_URL": "https://reader.example.test",
+        "ANTHROPIC_API_KEY": "test-anthropic-key",
+        "TELEGRAPH_TOKEN": "",
+    }
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    get_settings.cache_clear()
+
+    try:
+        result = CliRunner().invoke(cli, ["run"])
+    finally:
+        get_settings.cache_clear()
+
+    assert result.exit_code == 1
+    assert "TELEGRAPH_TOKEN is required in webhook mode, see docs/deploy.md" in result.output

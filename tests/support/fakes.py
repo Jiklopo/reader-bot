@@ -38,18 +38,6 @@ class FakeSummarizer:
         self.closed = True
 
 
-class FakeTelegraph:
-    def __init__(self) -> None:
-        self.pages: list[tuple[str, str]] = []
-        self.error: Exception | None = None
-
-    async def create_page(self, title: str, content: str) -> str:
-        if self.error is not None:
-            raise self.error
-        self.pages.append((title, content))
-        return f"https://telegra.ph/fake-{len(self.pages)}"
-
-
 class FakeResolver:
     def __init__(self, hosts: dict[str, list[str]] | None = None) -> None:
         self.hosts = hosts or {}

@@ -19,6 +19,7 @@ def test_webhook_mode_accepts_complete_settings() -> None:
     ("overrides", "message"),
     [
         ({"bot_token": ""}, "BOT_TOKEN"),
+        ({"anthropic_api_key": ""}, "ANTHROPIC_API_KEY"),
         ({"webhook_secret": ""}, "WEBHOOK_SECRET"),
         ({"webhook_secret": "short_secret_15"}, "WEBHOOK_SECRET"),
         ({"webhook_secret": "a" * 257}, "WEBHOOK_SECRET"),
@@ -51,7 +52,8 @@ def test_webhook_mode_accepts_boundary_values(overrides: dict[str, str]) -> None
 
 
 def test_polling_mode_does_not_require_webhook_values() -> None:
-    settings = make_settings(DB, bot_token="", webhook_secret="", webhook_path="", public_base_url="")
+    empty = ("bot_token", "webhook_secret", "webhook_path", "public_base_url", "anthropic_api_key", "telegraph_token")
+    settings = make_settings(DB, **dict.fromkeys(empty, ""))
 
     assert settings.bot_mode == "polling"
 

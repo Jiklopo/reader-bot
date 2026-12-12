@@ -37,6 +37,8 @@ class Settings(BaseSettings):
             return self
         if not self.bot_token.get_secret_value():
             raise ValueError("BOT_TOKEN is required in webhook mode")
+        if not self.anthropic_api_key.get_secret_value():
+            raise ValueError("ANTHROPIC_API_KEY is required in webhook mode")
         if not WEBHOOK_SECRET_RE.fullmatch(self.webhook_secret.get_secret_value()):
             raise ValueError("WEBHOOK_SECRET must be 16-256 characters of A-Z, a-z, 0-9, _ or -")
         if not WEBHOOK_PATH_RE.fullmatch(self.webhook_path.get_secret_value()):

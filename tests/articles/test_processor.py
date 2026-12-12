@@ -20,7 +20,7 @@ from reader.core.middleware import UserCtx
 from reader.users.repository import UserRepository
 from tests.conftest import add_user
 from tests.support.fake_session import FIXED_DT, FakeSession
-from tests.support.fakes import DEFAULT_SUMMARY, FakeSummarizer, FakeTelegraph
+from tests.support.fakes import DEFAULT_SUMMARY, FakeSummarizer
 from tests.support.recorder import Recorder
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -55,8 +55,8 @@ async def save(app: App, user: UserCtx, candidate: Candidate, message_id: int | 
     async with app.sessions.begin() as session:
         service = IngestionService(ArticleRepository(session))
         result = await service.ingest(user, candidate)
-        if message_id is not None:
-            await service.attach_status(result.article_id, CHAT, message_id)
+    if message_id is not None:
+        await app.processor.attach_status(result.article_id, CHAT, message_id)
     return result.article_id
 
 
@@ -96,7 +96,6 @@ async def test_link_is_fetched_extracted_summarized_and_save_message_edited(
     assert (edit.chat_id, edit.message_id) == (CHAT, 500)
     assert edit.text == f"✅ {HABR_TITLE}"
     assert edit.reply_markup is None
-    assert app.processor.tasks == {}
 
 
 async def test_untitled_page_keeps_url_as_title(
@@ -302,11 +301,11 @@ async def test_schedule_returns_the_in_flight_task(app: App, user: UserCtx, summ
     again = app.processor.schedule(article_id)
 
     assert again is task
-    assert dict(app.processor.tasks) == {article_id: task}
     summarizer.gate.set()
     await app.processor.drain()
-    assert app.processor.tasks == {}
     assert summarizer.inputs == ["text"]
+    assert app.processor.schedule(article_id) is not task
+    await app.processor.drain()
 
 
 async def test_row_committed_before_schedule_is_processed_and_visible(app: App, user: UserCtx) -> None:
@@ -379,9 +378,7 @@ async def test_shutdown_leaves_rows_pending_and_next_start_finishes_them(
     assert session.last(EditMessageText).text == "✅ Newsletter"
 
 
-async def test_app_close_shuts_down_processor_and_clients(
-    app: App, user: UserCtx, summarizer: FakeSummarizer, telegraph: FakeTelegraph
-) -> None:
+async def test_app_close_shuts_down_processor_and_clients(app: App, user: UserCtx, summarizer: FakeSummarizer) -> None:
     summarizer.gate = asyncio.Event()
     article_id = await save(app, user, email_candidate("text"))
     task = app.processor.schedule(article_id)
@@ -390,7 +387,6 @@ async def test_app_close_shuts_down_processor_and_clients(
     await app.dispatcher.emit_shutdown(bot=app.bot)
 
     assert task.cancelled()
-    assert app.telegraph is telegraph
     assert summarizer.closed
     assert app.http_client.is_closed
     assert (await load(app, article_id)).processing_status == "pending"
@@ -419,8 +415,11 @@ async def test_drain_tolerates_cancelled_tasks(app: App, user: UserCtx, summariz
     _ = task.cancel()
     await app.processor.drain()
 
-    assert app.processor.tasks == {}
     assert (await load(app, article_id)).processing_status == "pending"
+    summarizer.gate.set()
+    assert app.processor.schedule(article_id) is not task
+    await app.processor.drain()
+    assert (await load(app, article_id)).processing_status == "done"
 
 
 async def test_pending_ids_follow_queue_order(app: App, user: UserCtx) -> None:
@@ -436,3 +435,55 @@ async def test_pending_ids_follow_queue_order(app: App, user: UserCtx) -> None:
         ids = await ArticleRepository(session).pending_ids()
 
     assert list(ids) == [second, third, first]
+
+
+async def test_status_attached_after_processing_finished_is_edited_at_once(
+    app: App, user: UserCtx, session: FakeSession
+) -> None:
+    article_id = await save(app, user, email_candidate("text"), message_id=None)
+    await process(app, article_id)
+    assert session.of(EditMessageText) == []
+
+    await app.processor.attach_status(article_id, CHAT, 700)
+
+    row = await load(app, article_id)
+    assert (row.status_chat_id, row.status_message_id) == (CHAT, 700)
+    [edit] = session.of(EditMessageText)
+    assert (edit.chat_id, edit.message_id, edit.text) == (CHAT, 700, "✅ Newsletter")
+
+
+async def test_status_attached_after_failure_offers_retry_at_once(
+    app: App, user: UserCtx, session: FakeSession, summarizer: FakeSummarizer
+) -> None:
+    summarizer.error = SummarizeError("down")
+    article_id = await save(app, user, email_candidate("text"), message_id=None)
+    await process(app, article_id)
+
+    await app.processor.attach_status(article_id, CHAT, 701)
+
+    [edit] = session.of(EditMessageText)
+    assert (edit.message_id, edit.text) == (701, "⚠️ Newsletter сохранён без саммари")
+    assert edit.reply_markup == retry_markup(article_id)
+
+
+async def test_status_attached_while_pending_is_edited_once_by_the_processor(
+    app: App, user: UserCtx, session: FakeSession, summarizer: FakeSummarizer
+) -> None:
+    summarizer.gate = asyncio.Event()
+    article_id = await save(app, user, email_candidate("text"), message_id=None)
+    _ = app.processor.schedule(article_id)
+    await summarizer.wait_for_calls(1)
+
+    await app.processor.attach_status(article_id, CHAT, 702)
+    assert session.of(EditMessageText) == []
+    summarizer.gate.set()
+    await app.processor.drain()
+
+    [edit] = session.of(EditMessageText)
+    assert (edit.message_id, edit.text) == (702, "✅ Newsletter")
+
+
+async def test_attach_status_to_missing_article_does_nothing(app: App, session: FakeSession) -> None:
+    await app.processor.attach_status(999_999, CHAT, 703)
+
+    assert session.calls == []

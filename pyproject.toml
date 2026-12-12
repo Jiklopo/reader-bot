@@ -9,6 +9,7 @@ dependencies = [
     "aiosqlite>=0.21",
     "alembic>=1.16",
     "anthropic>=2",
+    "httpcore>=1.0.9",
     "httpx>=0.28.1",
     "httpx2>=2",
     "pydantic-settings>=2.10",

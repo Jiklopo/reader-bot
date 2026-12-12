@@ -28,6 +28,9 @@ def run(ctx: typer.Context) -> None:
     except DatabaseDirError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
+    if settings.bot_mode == "webhook" and not settings.telegraph_token.get_secret_value():
+        typer.echo("TELEGRAPH_TOKEN is required in webhook mode, see docs/deploy.md", err=True)
+        raise typer.Exit(1)
     asyncio.run(composition.run(settings))  # pragma: no mutate
 
 

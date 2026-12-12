@@ -1,8 +1,7 @@
 import asyncio
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
-from types import MappingProxyType
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
@@ -48,10 +47,6 @@ class Processor:
         self._limit = asyncio.Semaphore(CONCURRENCY)
         self._tasks: dict[int, asyncio.Task[None]] = {}
 
-    @property
-    def tasks(self) -> Mapping[int, asyncio.Task[None]]:
-        return MappingProxyType(self._tasks)
-
     def schedule(self, article_id: int) -> asyncio.Task[None]:
         task = self._tasks.get(article_id)
         if task is None:
@@ -59,6 +54,16 @@ class Processor:
             self._tasks[article_id] = task
             task.add_done_callback(lambda _: self._tasks.pop(article_id, None))
         return task
+
+    async def attach_status(self, article_id: int, chat_id: int, message_id: int) -> None:
+        async with self.sessions.begin() as session:
+            article = await ArticleRepository(session).get(article_id)
+            if article is None:
+                return
+            article.status_chat_id = chat_id
+            article.status_message_id = message_id
+        if article.processing_status != "pending":
+            await self._report(article)
 
     async def drain(self) -> None:
         while self._tasks:

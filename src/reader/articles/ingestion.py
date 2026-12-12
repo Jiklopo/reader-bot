@@ -81,10 +81,3 @@ class IngestionService:
         article.read_at = None
         article.deleted_at = None
         return IngestResult("restored", article.id)
-
-    async def attach_status(self, article_id: int, chat_id: int, message_id: int) -> None:
-        article = await self.articles.get(article_id)
-        if article is None:
-            return
-        article.status_chat_id = chat_id
-        article.status_message_id = message_id

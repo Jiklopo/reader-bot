@@ -18,7 +18,7 @@ from reader.core.db import sqlite_url
 from reader.users.repository import UserRepository
 from reader.users.service import UserService
 from tests.support.fake_session import FakeSession
-from tests.support.fakes import FakeResolver, FakeSummarizer, FakeTelegraph
+from tests.support.fakes import FakeResolver, FakeSummarizer
 from tests.support.recorder import Recorder
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,6 +44,8 @@ def make_settings(database_path: Path, **overrides: object) -> Settings:
         "http_port": 0,
         "database_path": database_path,
         "email_domain": "mail.example.test",
+        "anthropic_api_key": "test-anthropic-key",
+        "telegraph_token": "test-telegraph-token",
     }
     return Settings(_env_file=None, **{**values, **overrides})  # pyright: ignore[reportCallIssue]
 
@@ -95,11 +97,6 @@ def summarizer() -> FakeSummarizer:
 
 
 @pytest.fixture
-def telegraph() -> FakeTelegraph:
-    return FakeTelegraph()
-
-
-@pytest.fixture
 def resolver() -> FakeResolver:
     return FakeResolver()
 
@@ -109,7 +106,6 @@ def open_app(
     recorder: Recorder,
     *,
     summarizer: FakeSummarizer | None = None,
-    telegraph: FakeTelegraph | None = None,
     resolver: FakeResolver | None = None,
 ) -> App:
     return build_app(
@@ -118,7 +114,6 @@ def open_app(
         http_client=httpx.AsyncClient(transport=httpx.MockTransport(recorder)),
         resolver=resolver or FakeResolver(),
         summarizer=summarizer or FakeSummarizer(),
-        telegraph=telegraph or FakeTelegraph(),
     )
 
 
@@ -127,10 +122,9 @@ async def app(
     settings: Settings,
     http_recorder: Recorder,
     summarizer: FakeSummarizer,
-    telegraph: FakeTelegraph,
     resolver: FakeResolver,
 ) -> AsyncIterator[App]:
-    app = open_app(settings, http_recorder, summarizer=summarizer, telegraph=telegraph, resolver=resolver)
+    app = open_app(settings, http_recorder, summarizer=summarizer, resolver=resolver)
     yield app
     await app.close()
 
