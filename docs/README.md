@@ -1,6 +1,7 @@
 # Documentation
 
 Single source of truth for the project. There is no issue tracker: decisions live in `adrs/`, planned work lives in `features/`.
+To try the bot end to end, follow [smoke-test.md](smoke-test.md); to deploy, [deploy.md](deploy.md).
 
 ## Layout
 
@@ -9,6 +10,7 @@ docs/
 ├── README.md            this file: conventions + index
 ├── deploy.md            production deploy runbook
 ├── deploy-email.md      email routing, worker and live check runbook (0002)
+├── smoke-test.md        manual end-to-end check with a dev bot, live tests
 ├── adrs/                architecture decision records
 │   └── NNNN-<slug>.md
 └── features/            one folder per epic
