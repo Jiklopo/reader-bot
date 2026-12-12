@@ -1,0 +1,63 @@
+# Documentation
+
+Single source of truth for the project. There is no issue tracker: decisions live in `adrs/`, planned work lives in `features/`.
+
+## Layout
+
+```
+docs/
+├── README.md            this file: conventions + index
+├── adrs/                architecture decision records
+│   └── NNNN-<slug>.md
+└── features/            one folder per epic
+    └── NNNN-<feature>/
+        ├── README.md    epic description (uniform structure, see below)
+        └── ...          free-form supporting docs: specs, designs, research
+```
+
+Every doc aims to fit within ~100 lines. If it grows longer, split it and link the parts.
+
+## ADRs
+
+- File name: `NNNN-<kebab-slug>.md`, numbered sequentially, never renumbered.
+- An accepted ADR is not rewritten. To change a decision, add a new ADR and mark the old one `Superseded by NNNN`.
+- Sections: **Status**, **Date**, **Context**, **Decision**, **Alternatives considered**, **Consequences**, **Open questions**.
+- Status values: `Proposed`, `Accepted`, `Superseded by NNNN`, `Deprecated`.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0000](adrs/0000-tech-stack.md) | Tech stack and infrastructure | Accepted |
+
+## Features (epics)
+
+- Folder name: `NNNN-<kebab-slug>`, numbered in the suggested implementation order. Numbers are never reused or renumbered; new epics get the next free number.
+- Each `README.md` follows the same skeleton; anything beyond it is free-form.
+
+```markdown
+# <Feature name>
+
+**Status:** Planned | In progress | Done | On hold
+**Depends on:** <other features>
+
+## Goal
+## Scope
+### In
+### Out
+## Subtasks
+- [ ] ...
+## Testing            (optional; required for features that call an LLM)
+- [ ] ...
+## Open questions
+## Folder contents
+| File | Description |
+```
+
+Subtasks are a checklist and are ticked off in place. Larger subtasks may get their own file in the feature folder. A feature spec, when present, lives in `spec.md` (problem, solution, user stories) and `design.md` (implementation and testing decisions, out of scope, notes).
+
+| # | Feature | Goal | Depends on | Status |
+|---|---|---|---|---|
+| 0000 | [foundation](features/0000-foundation/README.md) | Skeleton, tooling, compose, config, DB, users CLI, bot runner, deploy | — | Planned |
+| 0001 | [links](features/0001-links/README.md) | Save links and forwarded posts, summaries, reading cards, Telegraph | 0000 | Planned |
+| 0002 | [email](features/0002-email/README.md) | Save forwarded newsletters through Cloudflare Email Routing | 0001 | Planned |
+
+Stage order: 0000 → 0001 → 0002.
