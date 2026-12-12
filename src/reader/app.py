@@ -69,7 +69,7 @@ def build_app(  # noqa: PLR0913
         processor=Processor(sessions, bot, Fetcher(http_client, resolver), summarizer),
         web=make_web_app(settings, dispatcher, bot),
     )
-    endpoint = email_api.EmailEndpoint(settings.worker_secret, sessions, bot, app.processor)
+    endpoint = email_api.EmailEndpoint(settings.worker_secret, sessions, app.processor)
     _ = app.web.router.add_post(email_api.ROUTE, endpoint.handle)
     _ = dispatcher.errors.register(log_error)
     _ = dispatcher.update.outer_middleware(WhitelistMiddleware(app.load_user))

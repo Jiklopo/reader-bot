@@ -12,6 +12,7 @@ from reader.articles.callbacks import RetrySave
 from reader.articles.extractor import Extracted, ExtractError, extract
 from reader.articles.fetcher import Fetcher, FetchError
 from reader.articles.helpers import head_tail, is_short_post
+from reader.articles.ingestion import IngestResult
 from reader.articles.models import Article, ProcessingStatus, Source
 from reader.articles.repository import ArticleRepository
 from reader.articles.summarizer import SummarizeError, Summarizer
@@ -21,6 +22,8 @@ logger = logging.getLogger(__name__)
 CONCURRENCY = 3
 MAX_MESSAGE_CHARS = 4096
 RETRY_TEXT = "🔄 Повторить"
+SAVING_TEXT = "⏳ Сохраняю…"
+DUPLICATE_TEXT = {"already_queued": "↩️ Уже в очереди", "restored": "↩️ Возвращено в очередь"}
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,14 @@ class Processor:
 
     def _forget(self, task: asyncio.Task[None]) -> None:
         self._tasks = {key: value for key, value in self._tasks.items() if value is not task}
+
+    async def announce(self, chat_id: int, result: IngestResult) -> None:
+        if result.outcome != "saved":
+            _ = await self.bot.send_message(chat_id, DUPLICATE_TEXT[result.outcome])
+            return
+        _ = self.schedule(result.article_id)
+        status = await self.bot.send_message(chat_id, SAVING_TEXT)
+        await self.attach_status(result.article_id, status.chat.id, status.message_id)
 
     async def attach_status(self, article_id: int, chat_id: int, message_id: int) -> None:
         async with self.sessions.begin() as session:

@@ -3,12 +3,10 @@ import hmac
 import logging
 from email.utils import parseaddr
 
-from aiogram import Bot
 from aiohttp import web
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from reader.articles.handlers import announce
 from reader.articles.ingestion import IngestionService
 from reader.articles.processor import Processor
 from reader.articles.repository import ArticleRepository
@@ -34,12 +32,9 @@ def authorized(header: str, secret: SecretStr) -> bool:
 
 
 class EmailEndpoint:
-    def __init__(
-        self, secret: SecretStr, sessions: async_sessionmaker[AsyncSession], bot: Bot, processor: Processor
-    ) -> None:
+    def __init__(self, secret: SecretStr, sessions: async_sessionmaker[AsyncSession], processor: Processor) -> None:
         self.secret = secret
         self.sessions = sessions
-        self.bot = bot
         self.processor = processor
 
     async def handle(self, request: web.Request) -> web.Response:
@@ -59,5 +54,5 @@ class EmailEndpoint:
         if saved is None:
             logger.info("email dropped: unknown recipient or sender")
         else:
-            await announce(self.bot, self.processor, saved.telegram_id, saved.result)
+            await self.processor.announce(saved.telegram_id, saved.result)
         return web.Response(status=204)

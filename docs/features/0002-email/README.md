@@ -38,7 +38,8 @@ Setup and the live check: [docs/deploy-email.md](../../deploy-email.md); Worker:
 
 ## Subtasks
 
-- [x] Gmail forward block parser with table tests on recorded ByteByteGo forwards
+- [x] Gmail forward block parser with table tests on Gmail-format forward fixtures (EN + RU)
+- [ ] Replace fixtures with recorded ByteByteGo forwards after the live check
 - [x] HTML → text conversion
 - [x] Bot endpoint: worker secret, recipient and sender checks, silent drop
 - [x] Ingestion for `source=email` reusing the 0001 service and processor

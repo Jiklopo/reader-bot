@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from reader.articles.callbacks import CardAction, ListPage, OpenArticle, RetrySave, from_qt
 from reader.articles.card import View, card, list_view
 from reader.articles.helpers import first_http_url
-from reader.articles.ingestion import Candidate, IngestionService, IngestResult, link_candidate, post_candidate
-from reader.articles.processor import Processor
+from reader.articles.ingestion import Candidate, IngestionService, link_candidate, post_candidate
+from reader.articles.processor import SAVING_TEXT, Processor
 from reader.articles.queue import QueueService
 from reader.articles.repository import ArticleRepository, Cursor
 from reader.articles.telegraph import Telegraph, TelegraphError
@@ -19,8 +19,6 @@ from reader.core.middleware import UserCtx
 logger = logging.getLogger(__name__)
 
 HINT_TEXT = "Пришли ссылку или перешли пост"
-SAVING_TEXT = "⏳ Сохраняю…"
-DUPLICATE_TEXT = {"already_queued": "↩️ Уже в очереди", "restored": "↩️ Возвращено в очередь"}
 STALE_TEXT = "Уже обновлено"
 TELEGRAPH_ERROR_TEXT = "Не удалось создать страницу, попробуй позже"  # noqa: RUF001
 NOT_MODIFIED = "message is not modified"
@@ -54,15 +52,6 @@ async def show(bot: Bot, query: CallbackQuery, view: View, toast: str | None = N
     await edit(bot, query, view)
 
 
-async def announce(bot: Bot, processor: Processor, chat_id: int, result: IngestResult) -> None:
-    if result.outcome != "saved":
-        _ = await bot.send_message(chat_id, DUPLICATE_TEXT[result.outcome])
-        return
-    _ = processor.schedule(result.article_id)
-    status = await bot.send_message(chat_id, SAVING_TEXT)
-    await processor.attach_status(result.article_id, status.chat.id, status.message_id)
-
-
 def position(data: CardAction | OpenArticle | ListPage) -> Cursor:
     return Cursor(from_qt(data.qt), data.id)
 
@@ -73,14 +62,14 @@ class ArticleHandlers:
         self.processor = processor
         self.telegraph = telegraph
 
-    async def save(self, message: Message, user: UserCtx, bot: Bot) -> None:
+    async def save(self, message: Message, user: UserCtx) -> None:
         candidate = candidate_of(message)
         if candidate is None:
             _ = await message.answer(HINT_TEXT)
             return
         async with self.sessions.begin() as session:
             result = await IngestionService(ArticleRepository(session)).ingest(user, candidate)
-        await announce(bot, self.processor, message.chat.id, result)
+        await self.processor.announce(message.chat.id, result)
 
     async def next_command(self, message: Message, user: UserCtx) -> None:
         async with self.sessions.begin() as session:

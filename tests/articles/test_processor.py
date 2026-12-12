@@ -6,13 +6,13 @@ from pathlib import Path
 import httpx
 import pytest
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
-from aiogram.methods import EditMessageText
+from aiogram.methods import EditMessageText, SendMessage
 from aiogram.types import Chat, InlineKeyboardButton, InlineKeyboardMarkup, MessageOriginChannel
 from sqlalchemy import select
 
 from reader.app import App
 from reader.articles.helpers import head_tail
-from reader.articles.ingestion import Candidate, IngestionService, link_candidate, post_candidate
+from reader.articles.ingestion import Candidate, IngestionService, IngestResult, Outcome, link_candidate, post_candidate
 from reader.articles.models import Article
 from reader.articles.queue import QueueService
 from reader.articles.repository import ArticleRepository
@@ -545,3 +545,37 @@ async def test_attach_status_to_missing_article_does_nothing(app: App, session: 
     await app.processor.attach_status(999_999, CHAT, 703)
 
     assert session.calls == []
+
+
+async def test_announce_saved_sends_status_then_edits_it(
+    app: App, user: UserCtx, session: FakeSession, summarizer: FakeSummarizer
+) -> None:
+    summarizer.gate = asyncio.Event()
+    article_id = await save(app, user, email_candidate("text"), message_id=None)
+
+    await app.processor.announce(CHAT, IngestResult("saved", article_id))
+    await summarizer.wait_for_calls(1)
+    summarizer.gate.set()
+    await app.processor.drain()
+
+    [sent] = session.of(SendMessage)
+    assert (sent.chat_id, sent.text) == (CHAT, "⏳ Сохраняю…")
+    row = await load(app, article_id)
+    [edit] = session.of(EditMessageText)
+    assert (edit.chat_id, edit.message_id, edit.text) == (CHAT, row.status_message_id, "✅ Newsletter")
+
+
+@pytest.mark.parametrize(
+    ("outcome", "text"), [("already_queued", "↩️ Уже в очереди"), ("restored", "↩️ Возвращено в очередь")]
+)
+async def test_announce_duplicate_only_replies(
+    app: App, user: UserCtx, session: FakeSession, outcome: Outcome, text: str
+) -> None:
+    article_id = await save(app, user, email_candidate("text"), message_id=None)
+
+    await app.processor.announce(CHAT, IngestResult(outcome, article_id))
+    await app.processor.drain()
+
+    assert [(call.chat_id, call.text) for call in session.of(SendMessage)] == [(CHAT, text)]
+    assert session.of(EditMessageText) == []
+    assert (await load(app, article_id)).processing_status == "pending"
