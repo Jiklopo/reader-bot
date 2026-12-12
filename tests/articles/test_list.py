@@ -139,3 +139,23 @@ async def test_page_after_everything_was_read_says_all_read(app: App, feed: Feed
     await feed(callback(CHAT, page_data("f", gone), message_id=LIST))
 
     assert (edited(session).text, edited(session).reply_markup) == ("🎉 Всё прочитано", None)
+
+
+async def test_pages_follow_queue_time_then_id_not_insertion_order(app: App, feed: Feed, session: FakeSession) -> None:
+    user = await make_user(app)
+    inserted = [await seed(app, user, f"article {index:02d}", minute=(30 - index) // 2) for index in range(24)]
+    items = sorted(inserted, key=lambda item: (item.queued_at, item.id))
+    assert items != inserted
+
+    await feed(command(CHAT, "list"))
+    assert buttons(sent(session).reply_markup) == expected(items[:10], forward=items[9])
+
+    await feed(callback(CHAT, page_data("f", items[9]), message_id=LIST))
+    assert buttons(edited(session).reply_markup) == expected(items[10:20], back=items[10], forward=items[19])
+
+    await feed(callback(CHAT, page_data("f", items[19]), message_id=LIST))
+    await feed(callback(CHAT, page_data("b", items[20]), message_id=LIST))
+    assert buttons(edited(session).reply_markup) == expected(items[10:20], back=items[10], forward=items[19])
+
+    await feed(callback(CHAT, page_data("b", items[10]), message_id=LIST))
+    assert buttons(edited(session).reply_markup) == expected(items[:10], forward=items[9])

@@ -146,6 +146,17 @@ async def test_failed_article_card_shows_link_and_retry(app: App, feed: Feed, se
     assert buttons(card.reply_markup)[-1] == [("🔄 Повторить", card_data("y", "q", failed))]
 
 
+async def test_failed_post_card_shows_no_body(app: App, feed: Feed, session: FakeSession) -> None:
+    user = await make_user(app)
+    _ = await seed(
+        app, user, "Пост", url=None, source="telegram", content="Пост\nтекст", processing_status="failed", summary=None
+    )
+
+    await feed(command(CHAT, "next"))
+
+    assert sent(session).text == "Пост"
+
+
 async def test_pending_article_card_says_summary_is_coming(app: App, feed: Feed, session: FakeSession) -> None:
     user = await make_user(app)
     _ = await seed(app, user, "pending", processing_status="pending", summary=None)
@@ -176,6 +187,16 @@ async def test_card_text_is_capped_and_keeps_title_and_link(app: App, feed: Feed
     assert len(text) == 4096
     assert text.startswith("T" * 255 + "…\n\nsss")
     assert text.endswith("s…\n\nhttps://example.com/long")
+
+
+async def test_card_with_huge_link_keeps_the_whole_link(app: App, feed: Feed, session: FakeSession) -> None:
+    user = await make_user(app)
+    url = "https://example.com/" + "u" * (4096 - 256 - 4 - 1 - len("https://example.com/"))
+    _ = await seed(app, user, "T" * 300, url=url, summary="long summary")
+
+    await feed(command(CHAT, "next"))
+
+    assert sent(session).text == "T" * 255 + "…\n\n…\n\n" + url
 
 
 async def test_retry_on_failed_card_reprocesses_and_edits_the_save_message(

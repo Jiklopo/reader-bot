@@ -1,3 +1,4 @@
+import pytest
 from aiogram.methods import EditMessageText
 
 from reader.app import App
@@ -78,7 +79,7 @@ async def test_web_article_keeps_its_link_and_never_gets_a_page(
 
 
 async def test_telegraph_error_shows_toast_and_leaves_card_unchanged(
-    app: App, feed: Feed, session: FakeSession, telegraph: FakeTelegraph
+    app: App, feed: Feed, session: FakeSession, telegraph: FakeTelegraph, caplog: pytest.LogCaptureFixture
 ) -> None:
     user = await make_user(app)
     post = await seed(app, user, "Пост", url=None, source="telegram", content=POST, summary=None)
@@ -89,6 +90,7 @@ async def test_telegraph_error_shows_toast_and_leaves_card_unchanged(
     assert [answer.text for answer in answers(session)] == ["Не удалось создать страницу, попробуй позже"]
     assert session.of(EditMessageText) == []
     assert (await load(app, post.id)).telegraph_url is None
+    assert f"telegraph page for article {post.id} failed: FLOOD_WAIT_5" in caplog.messages
 
     telegraph.error = None
     await feed(callback(CHAT, card_data("t", "q", post), message_id=CARD))

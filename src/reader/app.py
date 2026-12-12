@@ -31,7 +31,6 @@ class App:
     sessions: async_sessionmaker[AsyncSession]
     http_client: httpx.AsyncClient
     summarizer: Summarizer
-    telegraph: Telegraph
     processor: Processor
     web: web.Application
 
@@ -66,7 +65,6 @@ def build_app(  # noqa: PLR0913
         sessions=sessions,
         http_client=http_client,
         summarizer=summarizer,
-        telegraph=telegraph,
         processor=Processor(sessions, bot, Fetcher(http_client, resolver), summarizer),
         web=make_web_app(settings, dispatcher, bot),
     )
