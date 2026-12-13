@@ -1,7 +1,8 @@
 # Documentation
 
 Single source of truth for the project. There is no issue tracker: decisions live in `adrs/`, planned work lives in `features/`.
-To try the bot end to end, follow [smoke-test.md](smoke-test.md); to deploy, [deploy.md](deploy.md).
+To try the bot end to end, follow [smoke-test.md](smoke-test.md); to deploy, [deploy.md](deploy.md) and the
+[deploy-checklist.md](deploy-checklist.md).
 
 ## Layout
 
@@ -9,6 +10,7 @@ To try the bot end to end, follow [smoke-test.md](smoke-test.md); to deploy, [de
 docs/
 ├── README.md            this file: conventions + index
 ├── deploy.md            production deploy runbook
+├── deploy-checklist.md  production deploy checklist: VM, DNS, Caddy, webhook, email, ops
 ├── deploy-email.md      email routing, worker and live check runbook (0002)
 ├── smoke-test.md        manual end-to-end check with a dev bot, live tests
 ├── adrs/                architecture decision records
