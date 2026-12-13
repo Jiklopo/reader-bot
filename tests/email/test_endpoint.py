@@ -196,6 +196,17 @@ async def test_empty_worker_secret_rejects_everything(db_path: Path, http_record
         await app.close()
 
 
+async def test_mixed_case_email_domain_still_saves(db_path: Path, http_recorder: Recorder) -> None:
+    app = open_app(make_settings(db_path, email_domain="Mail.Example.Test"), http_recorder)
+    try:
+        address = await secret_address(app)
+        async with TestClient(TestServer(app.web)) as client:
+            assert await post(client, kafka(), address.replace("@mail.", "@Mail.")) == 204
+        assert len(await all_articles(app)) == 1
+    finally:
+        await app.close()
+
+
 @pytest.mark.parametrize("name", ["malformed.eml", "bad_charset.eml", "empty_body.eml"])
 async def test_unparseable_email_is_dropped_silently(app: App, client: Client, session: FakeSession, name: str) -> None:
     address = await secret_address(app)

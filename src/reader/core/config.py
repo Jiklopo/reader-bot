@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 type Env = Literal["dev", "test", "prod"]
@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     telegraph_token: SecretStr = SecretStr("")
     telegraph_author: str = "Reader"
     worker_secret: SecretStr = SecretStr("")
+
+    @field_validator("email_domain")
+    @classmethod
+    def lower_email_domain(cls, value: str) -> str:
+        return value.lower()
 
     @model_validator(mode="after")
     def check_webhook_mode(self) -> Self:
