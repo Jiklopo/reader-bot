@@ -68,7 +68,7 @@ async def test_new_link_is_saved_pending_with_url_as_title_and_empty_content(app
     assert result.outcome == "saved"
     assert saved.user_id == user.id
     assert saved.source == "http"
-    assert saved.dedup_key == "http:https://habr.com/ru/articles/1/"
+    assert saved.dedup_key == "http:https://habr.com/ru/articles/1"
     assert saved.url == "https://habr.com/ru/articles/1/"
     assert saved.title == "https://habr.com/ru/articles/1/"
     assert saved.content == ""
@@ -161,7 +161,7 @@ async def test_conflict_without_a_row_raises(app: App) -> None:
     _ = await ingest(app, user, link_candidate(LINK), clock)
 
     with pytest.raises(
-        LookupError, match=r"^article http:https://habr\.com/ru/articles/1/ vanished after a unique conflict$"
+        LookupError, match=r"^article http:https://habr\.com/ru/articles/1 vanished after a unique conflict$"
     ):
         async with app.sessions.begin() as session:
             _ = await IngestionService(Vanishing(session), clock).ingest(user, link_candidate(LINK))

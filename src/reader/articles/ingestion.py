@@ -5,7 +5,7 @@ from typing import Literal
 
 from aiogram.types import MessageOrigin, MessageOriginChannel
 
-from reader.articles.helpers import dedup_key, normalize_url, post_link, text_hash, title_from_text
+from reader.articles.helpers import dedup_key, normalize_url, post_link, text_hash, title_from_text, url_key
 from reader.articles.models import Article, Source
 from reader.articles.repository import ArticleRepository
 from reader.core.db import utcnow
@@ -32,7 +32,7 @@ class IngestResult:
 def link_candidate(url: str) -> Candidate:
     normalized = normalize_url(url)
     return Candidate(
-        source="http", dedup_key=dedup_key("http", normalized), url=normalized, title=normalized, content=""
+        source="http", dedup_key=dedup_key("http", url_key(normalized)), url=normalized, title=normalized, content=""
     )
 
 

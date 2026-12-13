@@ -116,6 +116,22 @@ async def test_tracking_parameters_and_fragment_do_not_duplicate(
     assert len(http_recorder.requests) == 1
 
 
+async def test_trailing_slash_and_utm_variants_do_not_duplicate(
+    app: App, feed: Feed, session: FakeSession, http_recorder: Recorder
+) -> None:
+    _ = await make_user(app)
+    http_recorder.responses = [habr_page()]
+    await feed(link(CHAT, HABR_URL))
+    await app.processor.drain()
+
+    await feed(link(CHAT, HABR_URL.removesuffix("/")))
+    await feed(link(CHAT, f"{HABR_URL.removesuffix('/')}?utm=123"))
+
+    assert [call.text for call in session.of(SendMessage)] == ["⏳ Сохраняю…", "↩️ Уже в очереди", "↩️ Уже в очереди"]
+    [article] = await all_articles(app)
+    assert article.url == HABR_URL
+
+
 async def test_read_or_deleted_link_returns_to_the_end_of_the_queue(app: App, feed: Feed, session: FakeSession) -> None:
     _ = await make_user(app)
     for path in ("a", "b", "c"):

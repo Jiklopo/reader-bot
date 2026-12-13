@@ -20,6 +20,7 @@ from reader.articles.helpers import (
     post_link,
     text_hash,
     title_from_text,
+    url_key,
 )
 from tests.support.fake_session import FIXED_DT
 from tests.support.updates import user
@@ -82,13 +83,57 @@ def test_first_http_url(text: str, entities: list[MessageEntity] | None, expecte
         ("https://habr.com/a?utm_source=tg&utm_medium=x", "https://habr.com/a"),
         ("https://habr.com/a?b=2&utm_source=tg&a=1#comments", "https://habr.com/a?b=2&a=1"),
         ("https://habr.com/a?x=%20y&&utm_campaign=z", "https://habr.com/a?x=%20y"),
-        ("https://habr.com/a?myutm_x=1&UTM_x=2", "https://habr.com/a?myutm_x=1&UTM_x=2"),
+        ("https://habr.com/a?myutm_x=1&UTM_x=2", "https://habr.com/a?myutm_x=1"),
+        ("https://habr.com/a?utm=x", "https://habr.com/a"),
+        ("https://habr.com/a?utm=123", "https://habr.com/a"),
+        ("https://habr.com/a?utmfoo=1&Utm_Source=tg&utm", "https://habr.com/a"),
+        ("https://habr.com/a?z=1&utm=x&a=2&utm_medium=y&m=3", "https://habr.com/a?z=1&a=2&m=3"),
+        ("https://habr.com/a?xutm=1&ut=2", "https://habr.com/a?xutm=1&ut=2"),
         ("https://User:Pass@Example.COM:8443/p", "https://User:Pass@example.com:8443/p"),
         ("https://example.com/#top", "https://example.com/"),
     ],
 )
 def test_normalize_url(url: str, expected: str) -> None:
     assert normalize_url(url) == expected
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("https://habr.com/ru/companies/x/articles/1107098/", "https://habr.com/ru/companies/x/articles/1107098"),
+        ("https://a.com", "https://a.com/"),
+        (
+            "https://habr.com/ru/companies/yandex_cloud_and_infra/articles/1107098/?utm=x",
+            "https://habr.com/ru/companies/yandex_cloud_and_infra/articles/1107098?utm=123",
+        ),
+        (
+            "https://habr.com/ru/companies/yandex_cloud_and_infra/articles/1107098/",
+            "https://habr.com/ru/companies/yandex_cloud_and_infra/articles/1107098?utm=123",
+        ),
+        ("https://a.com/p/?q=1", "https://a.com/p?q=1"),
+        ("https://a.com/p/?utm_source=tg#c", "https://A.com/p"),
+    ],
+)
+def test_url_key_ignores_trailing_slash(first: str, second: str) -> None:
+    assert url_key(first) == url_key(second)
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://habr.com/ru/articles/1107098/", "https://habr.com/ru/articles/1107098"),
+        ("https://a.com/", "https://a.com"),
+        ("https://a.com", "https://a.com"),
+        ("https://a.com/p//", "https://a.com/p"),
+        ("https://a.com/p/?b=1", "https://a.com/p?b=1"),
+    ],
+)
+def test_url_key(url: str, expected: str) -> None:
+    assert url_key(url) == expected
+
+
+def test_url_key_keeps_distinct_paths_apart() -> None:
+    assert url_key("https://a.com/p/") != url_key("https://a.com/p/q")
 
 
 @pytest.mark.parametrize(

@@ -32,8 +32,15 @@ def first_http_url(text: str, entities: Sequence[MessageEntity] | None) -> str |
 def normalize_url(url: str) -> str:
     parts = urlsplit(url)
     userinfo, at, host = parts.netloc.rpartition("@")
-    query = "&".join(param for param in parts.query.split("&") if param and not param.startswith("utm_"))
+    query = "&".join(
+        param for param in parts.query.split("&") if param and not param.partition("=")[0].lower().startswith("utm")
+    )
     return urlunsplit((parts.scheme.lower(), userinfo + at + host.lower(), parts.path, query, ""))
+
+
+def url_key(url: str) -> str:
+    parts = urlsplit(normalize_url(url))
+    return urlunsplit(parts._replace(path=parts.path.rstrip("/")))
 
 
 def dedup_key(source: str, key: str) -> str:
